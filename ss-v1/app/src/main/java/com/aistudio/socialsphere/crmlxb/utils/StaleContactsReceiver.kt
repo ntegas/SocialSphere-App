@@ -37,6 +37,7 @@ class StaleContactsReceiver : BroadcastReceiver() {
                 fun phoneOf(cid: String) = phones.firstOrNull { it.contactId == cid && it.isPrimary }
                     ?.number ?: phones.firstOrNull { it.contactId == cid }?.number
                 NotificationHelper.createNotificationChannel(context)
+                val strings = context.appLocalized()
 
                 // ── Пора связаться (по ритму) ──
                 if (remindStale) {
@@ -51,8 +52,8 @@ class StaleContactsReceiver : BroadcastReceiver() {
                         NotificationHelper.showNotification(
                             context = context,
                             notificationId = ("stale_" + c.id).hashCode(),
-                            title = context.getString(R.string.notif_reach_out_title),
-                            content = context.getString(R.string.notif_reach_out_body, name, days),
+                            title = strings.getString(R.string.notif_reach_out_title),
+                            content = strings.getString(R.string.notif_reach_out_body, name, days),
                             targetCalendarItemId = null,
                             phone = phone,
                             channelId = NotificationHelper.CHANNEL_REACH_OUT,
@@ -69,8 +70,9 @@ class StaleContactsReceiver : BroadcastReceiver() {
                     val links = db.calendarDao().getCalendarItemLinks()
                     items.filter { it.type == "BIRTHDAY" }.forEach { item ->
                         val d = parseFlexibleDate(item.startDate) ?: return@forEach
-                        if (d.monthValue != today.monthValue || d.dayOfMonth != today.dayOfMonth)
-                            return@forEach
+                        // withYear: 29 февраля в невисокосный год — это 28-е (иначе такой день рождения
+                        // три года из четырёх не напоминал о себе).
+                        if (d.withYear(today.year) != today) return@forEach
                         val contactId = links.firstOrNull {
                             it.calendarItemId == item.id && it.targetType == "CONTACT"
                         }?.targetId
@@ -80,7 +82,7 @@ class StaleContactsReceiver : BroadcastReceiver() {
                         NotificationHelper.showNotification(
                             context = context,
                             notificationId = ("bday_" + item.id).hashCode(),
-                            title = context.getString(R.string.notif_birthday_today_title),
+                            title = strings.getString(R.string.notif_birthday_today_title),
                             content = name,
                             targetCalendarItemId = item.id,
                             phone = contactId?.let { phoneOf(it) },
@@ -101,8 +103,8 @@ class StaleContactsReceiver : BroadcastReceiver() {
                         NotificationHelper.showNotification(
                             context = context,
                             notificationId = "no_next_step_summary".hashCode(),
-                            title = context.getString(R.string.notif_no_next_step_title),
-                            content = context.getString(R.string.notif_no_next_step_body, count),
+                            title = strings.getString(R.string.notif_no_next_step_title),
+                            content = strings.getString(R.string.notif_no_next_step_body, count),
                             targetCalendarItemId = null,
                             phone = null,
                             channelId = NotificationHelper.CHANNEL_REACH_OUT,

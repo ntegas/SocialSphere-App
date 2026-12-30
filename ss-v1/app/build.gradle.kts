@@ -30,8 +30,12 @@ android {
     applicationId = "com.aistudio.socialsphere.crmlxb"
     minSdk = 24
     targetSdk = 36
-    versionCode = 22
-    versionName = "1.8.2"
+    versionCode = 23
+    versionName = "1.9.0"
+
+    // Только языки приложения: без этого в сборку попадают переводы библиотек на ~80 языков,
+    // и Play показывает их как поддерживаемые. Новый язык — добавить и сюда (сверяет ReleaseLocalizationTest).
+    resourceConfigurations += listOf("en", "ru", "el", "es", "pt", "de", "fr")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -46,6 +50,10 @@ android {
       }
     }
   }
+
+  // Язык переключается внутри приложения, поэтому в AAB нельзя делить ресурсы по языкам: Play поставил бы
+  // на телефон только строки языка системы, и остальные языки в настройках показывали бы английский.
+  bundle { language { enableSplit = false } }
 
   buildTypes {
     release {

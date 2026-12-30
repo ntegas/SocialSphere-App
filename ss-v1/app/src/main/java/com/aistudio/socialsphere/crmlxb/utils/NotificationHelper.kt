@@ -21,20 +21,21 @@ object NotificationHelper {
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val strings = context.appLocalized()
             val high = NotificationManager.IMPORTANCE_HIGH
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, context.getString(R.string.notif_channel_events_name), high).apply {
-                    description = context.getString(R.string.notif_channel_events_desc)
+                NotificationChannel(CHANNEL_ID, strings.getString(R.string.notif_channel_events_name), high).apply {
+                    description = strings.getString(R.string.notif_channel_events_desc)
                 }
             )
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_REACH_OUT, context.getString(R.string.notif_reach_out_title), high).apply {
-                    description = context.getString(R.string.notif_channel_reach_out_desc)
+                NotificationChannel(CHANNEL_REACH_OUT, strings.getString(R.string.notif_reach_out_title), high).apply {
+                    description = strings.getString(R.string.notif_channel_reach_out_desc)
                 }
             )
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_BIRTHDAY, context.getString(R.string.notif_channel_birthday_name), high).apply {
-                    description = context.getString(R.string.notif_channel_birthday_desc)
+                NotificationChannel(CHANNEL_BIRTHDAY, strings.getString(R.string.notif_channel_birthday_name), high).apply {
+                    description = strings.getString(R.string.notif_channel_birthday_desc)
                 }
             )
         }
@@ -133,8 +134,9 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val strings = context.appLocalized()
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder) // better to use our icon but fallback is fine
+            .setSmallIcon(R.drawable.ic_stat_notification)
             .setContentTitle(title)
             .setContentText(content)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -183,7 +185,7 @@ object NotificationHelper {
                         context, notificationId * 31 + 1, callIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    builder.addAction(android.R.drawable.ic_menu_call, context.getString(R.string.notif_action_call), callPi)
+                    builder.addAction(android.R.drawable.ic_menu_call, strings.getString(R.string.notif_action_call), callPi)
                 }
                 Action.MESSAGE -> {
                     val smsIntent = Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:$phone"))
@@ -192,19 +194,19 @@ object NotificationHelper {
                         context, notificationId * 31 + 2, smsIntent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    builder.addAction(android.R.drawable.ic_dialog_email, context.getString(R.string.notif_action_message), smsPi)
+                    builder.addAction(android.R.drawable.ic_dialog_email, strings.getString(R.string.notif_action_message), smsPi)
                 }
                 Action.SNOOZE -> builder.addAction(
                     android.R.drawable.ic_menu_recent_history,
-                    context.getString(R.string.notif_action_snooze), receiverPi(ACTION_SNOOZE, 3)
+                    strings.getString(R.string.notif_action_snooze), receiverPi(ACTION_SNOOZE, 3)
                 )
                 Action.DONE -> builder.addAction(
                     android.R.drawable.checkbox_on_background,
-                    context.getString(R.string.notif_action_done), receiverPi(ACTION_DONE, 4)
+                    strings.getString(R.string.notif_action_done), receiverPi(ACTION_DONE, 4)
                 )
                 Action.CONTACTED -> builder.addAction(
                     android.R.drawable.checkbox_on_background,
-                    context.getString(R.string.notif_action_contacted), receiverPi(ACTION_CONTACTED, 5)
+                    strings.getString(R.string.notif_action_contacted), receiverPi(ACTION_CONTACTED, 5)
                 )
             }
         }

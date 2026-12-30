@@ -351,7 +351,10 @@ fun parseCsv(content: String): List<ImportContactCandidate> {
     if (lines.size < 2) return results
 
     // Parse header
-    val headers = splitCsvLine(lines[0]).map { it.trim().lowercase() }
+    // Excel в большинстве европейских локалей сохраняет CSV через «;»; BOM — его же метка UTF-8.
+    val headerLine = lines[0].removePrefix("\uFEFF")
+    val delimiter = listOf(',', ';', '\t').maxByOrNull { d -> headerLine.count { it == d } } ?: ','
+    val headers = splitCsvLine(headerLine, delimiter).map { it.trim().lowercase() }
 
     // Урок 44: contains-матчинг цеплял «Organization 1 - Title/Type» как компанию —
     // профессии становились компаниями. Точное совпадение приоритетнее подстроки,
@@ -371,19 +374,25 @@ fun parseCsv(content: String): List<ImportContactCandidate> {
         return -1
     }
 
-    val idxFirst   = colIdx("имя", "firstname", "first name", "given name", "name", "название",
-                            exclude = listOf("org", "company", "файл", "middle"))
-    val idxLast    = colIdx("фамилия", "lastname", "last name", "family name", "surname")
+    // Заголовки на всех языках приложения: свой же экспорт обязан импортироваться обратно
+    // (export_csv_contacts_header пишется на языке интерфейса).
+    val idxFirst   = colIdx("имя", "firstname", "first name", "given name", "όνομα", "nombre", "vorname",
+                            "prénom", "nome", "name", "название",
+                            exclude = listOf("org", "company", "файл", "middle", "last", "family", "sobrenome",
+                                "nachname", "empresa", "entreprise", "firma"))
+    val idxLast    = colIdx("фамилия", "lastname", "last name", "family name", "surname", "επώνυμο", "επίθετο",
+                            "apellido", "sobrenome", "nachname", "nom", exclude = listOf("prénom", "nombre", "nome"))
+        .let { i -> if (i >= 0) i else colIdx("sobrenome") }
     val idxMiddle  = colIdx("отчество", "middle name", "middlename", "additional name")
-    val idxPhone   = colIdx("телефон", "phone", "mobile", "tel")
-    val idxEmail   = colIdx("email", "почта", "e-mail")
-    val idxCompany = colIdx("компания", "company", "организация", "org",
+    val idxPhone   = colIdx("телефон", "phone", "mobile", "τηλέφωνο", "teléfono", "téléphone", "tel")
+    val idxEmail   = colIdx("email", "почта", "e-mail", "correo")
+    val idxCompany = colIdx("компания", "company", "организация", "εταιρεία", "empresa", "firma", "entreprise", "org",
                             exclude = listOf("title", "type", "должн", "depart", "symbol", "location"))
-    val idxTitle   = colIdx("должность", "title", "position", "job")
+    val idxTitle   = colIdx("должность", "title", "position", "job", "θέση", "cargo", "poste")
     val idxCity    = colIdx("город", "city")
 
     lines.drop(1).forEach { line ->
-        val cols = splitCsvLine(line)
+        val cols = splitCsvLine(line, delimiter)
         if (cols.isEmpty()) return@forEach
 
         fun col(idx: Int) = if (idx >= 0 && idx < cols.size) cols[idx].trim() else ""
@@ -421,7 +430,7 @@ fun parseCsv(content: String): List<ImportContactCandidate> {
     return results
 }
 
-private fun splitCsvLine(line: String): List<String> {
+private fun splitCsvLine(line: String, delimiter: Char): List<String> {
     val result = mutableListOf<String>()
     var current = StringBuilder()
     var inQuotes = false
@@ -434,7 +443,7 @@ private fun splitCsvLine(line: String): List<String> {
                 current.append('"'); i++ // escaped quote
             }
             c == '"' && inQuotes  -> inQuotes = false
-            c == ',' && !inQuotes -> { result.add(current.toString()); current = StringBuilder() }
+            c == delimiter && !inQuotes -> { result.add(current.toString()); current = StringBuilder() }
             else -> current.append(c)
         }
         i++

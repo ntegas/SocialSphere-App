@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.aistudio.socialsphere.crmlxb.R
 import com.aistudio.socialsphere.crmlxb.model.*
+import com.aistudio.socialsphere.crmlxb.utils.appLocalized
 import com.aistudio.socialsphere.crmlxb.data.local.*
 import com.aistudio.socialsphere.crmlxb.ui.screens.AppSettings
 import com.aistudio.socialsphere.crmlxb.utils.MergeResolution
@@ -277,6 +278,9 @@ object AppStateStore {
         isInitialized = true
         scope.launch { loadInitialData() }
     }
+
+    /** applicationContext с языком, выбранным в приложении (null — хранилище ещё не подключено). */
+    internal fun localizedAppContext(): Context? = appContext?.appLocalized()
 
     /** Откуда брать БД, когда хранилище поднимает не MainActivity, а
      *  BroadcastReceiver в холодном процессе. В проде — тот же синглтон, что

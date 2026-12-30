@@ -975,7 +975,9 @@ fun alphabetForLanguage(language: AppLanguage): List<String> = when (language) {
         "Α","Β","Γ","Δ","Ε","Ζ","Η","Θ","Ι","Κ","Λ","Μ","Ν","Ξ","Ο","Π",
         "Ρ","Σ","Τ","Υ","Φ","Χ","Ψ","Ω"
     ) + "#"
-    AppLanguage.ENGLISH -> ('A'..'Z').map { it.toString() } + "#"
+    // Диакритика (É, Ü, Ñ…) сводится к базовой букве в contactSortLetter — хватает A–Z.
+    AppLanguage.ENGLISH, AppLanguage.SPANISH, AppLanguage.PORTUGUESE,
+    AppLanguage.GERMAN, AppLanguage.FRENCH -> ('A'..'Z').map { it.toString() } + "#"
 }
 
 /**

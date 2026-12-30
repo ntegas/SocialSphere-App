@@ -93,9 +93,7 @@ fun MapScreen(
     // в Google Cloud Console) или нет интернета
     // stringResource нельзя звать внутри LaunchedEffect (корутина, не @Composable) —
     // захватываем текст в composable-скоупе, в эффекте только присваиваем.
-    val mapLoadErrorText = stringResource(R.string.map_load_failed_1) +
-        stringResource(R.string.map_load_failed_2) +
-        stringResource(R.string.map_load_failed_3)
+    val mapLoadErrorText = stringResource(R.string.map_load_failed)
     LaunchedEffect(showMapView) {
         if (!showMapView) return@LaunchedEffect
         kotlinx.coroutines.delay(8000)

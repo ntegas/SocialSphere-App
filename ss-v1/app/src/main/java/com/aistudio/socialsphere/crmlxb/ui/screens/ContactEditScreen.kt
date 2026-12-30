@@ -923,7 +923,10 @@ fun ContactEditScreen(
                             else contactsPermLauncher.launch(android.Manifest.permission.READ_CONTACTS)
                         }
                     )
-                    CaptureActionButton(
+                    // «Голос» пока только показывает распознанный текст и ничего не сохраняет —
+                    // до завершения функции кнопка есть лишь в debug-сборке (как и разрешение
+                    // RECORD_AUDIO: src/debug/AndroidManifest.xml).
+                    if (com.aistudio.socialsphere.crmlxb.BuildConfig.DEBUG) CaptureActionButton(
                         icon = Icons.Default.Mic, label = stringResource(R.string.ce_capture_voice),
                         modifier = Modifier.weight(1f), onClick = { showVoice = true }
                     )

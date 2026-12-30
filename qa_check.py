@@ -198,7 +198,11 @@ if os.path.exists(bg) and 'isMinifyEnabled = true' in open(bg, encoding='utf-8')
 # У50: дубликаты <string name="..."> внутри одного strings.xml — AAPT error
 for path in ['ss-v1/app/src/main/res/values/strings.xml',
               'ss-v1/app/src/main/res/values-ru/strings.xml',
-              'ss-v1/app/src/main/res/values-el/strings.xml']:
+              'ss-v1/app/src/main/res/values-el/strings.xml',
+              'ss-v1/app/src/main/res/values-es/strings.xml',
+              'ss-v1/app/src/main/res/values-pt/strings.xml',
+              'ss-v1/app/src/main/res/values-de/strings.xml',
+              'ss-v1/app/src/main/res/values-fr/strings.xml']:
     if not os.path.exists(path):
         continue
     names = re.findall(r'<string name="(\w+)"', open(path, encoding='utf-8').read())
@@ -232,6 +236,12 @@ for path in ['ss-v1/app/src/main/res/values/strings.xml',
 _STRINGS_PATHS = ['ss-v1/app/src/main/res/values/strings.xml',
                    'ss-v1/app/src/main/res/values-ru/strings.xml',
                    'ss-v1/app/src/main/res/values-el/strings.xml']
+# Все языки обязаны содержать один и тот же набор ключей (lint MissingTranslation роняет релиз).
+_keys = lambda p: set(re.findall(r'<string name="(\w+)"', open(p, encoding='utf-8').read())) if os.path.exists(p) else set()
+_base_keys = _keys(_STRINGS_PATHS[0])
+for _p in [f'ss-v1/app/src/main/res/values-{l}/strings.xml' for l in ('es', 'pt', 'de', 'fr')]:
+    if _keys(_p) != _base_keys:
+        errors.append(f'{_p}: не хватает {sorted(_base_keys - _keys(_p))[:10]}, лишние {sorted(_keys(_p) - _base_keys)[:10]}')
 if all(os.path.exists(p) for p in _STRINGS_PATHS):
     key_sets = {
         p: set(re.findall(r'<string name="(\w+)"', open(p, encoding='utf-8').read()))

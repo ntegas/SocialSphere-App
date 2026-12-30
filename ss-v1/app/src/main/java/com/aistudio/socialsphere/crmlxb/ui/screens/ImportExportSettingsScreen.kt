@@ -244,8 +244,8 @@ fun ImportExportSettingsScreen(
                 ActionRow(
                     icon    = Icons.Default.CloudDownload,
                     text    = stringResource(R.string.ie_from_file),
-                    enabled = false,
-                    subtitle = stringResource(R.string.ie_coming_next)
+                    // Выбор vCard/CSV уже есть на экране импорта — ведём туда же.
+                    onClick = onNavigateToImportContacts
                 )
             }
 

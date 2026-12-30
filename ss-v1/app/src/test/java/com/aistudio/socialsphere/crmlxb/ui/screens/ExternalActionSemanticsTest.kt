@@ -30,7 +30,6 @@ import com.aistudio.socialsphere.crmlxb.utils.effectiveRecurrenceMode
 import com.aistudio.socialsphere.crmlxb.utils.hasValidPostponePair
 import com.aistudio.socialsphere.crmlxb.utils.isValidPostponeTarget
 import com.aistudio.socialsphere.crmlxb.utils.label
-import com.aistudio.socialsphere.crmlxb.utils.labelKey
 import com.aistudio.socialsphere.crmlxb.utils.parseFlexibleDate
 import com.aistudio.socialsphere.crmlxb.utils.pendingOccurrence
 import com.aistudio.socialsphere.crmlxb.utils.pendingOccurrenceDate
@@ -279,7 +278,7 @@ class ExternalActionSemanticsTest {
 
         assertNull("предусловие: интент не должен был стартовать", app().nextStartedActivity)
         assertEquals("клик обязан дойти до обработчика — ожидался тост об отказе",
-            ctx.getString(R.string.ext_messenger_open_failed, MessengerType.OTHER.labelKey()),
+            ctx.getString(R.string.ext_messenger_open_failed, MessengerType.OTHER.label(ctx)),
             ShadowToast.getTextOfLatestToast())
         assertLastContactUnchanged("мессенджер, который не открылся")
     }
