@@ -21,10 +21,10 @@ jobs:
       - name: Project rules (qa_check)
         run: python3 qa_check.py
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21' # Robolectric needs 21 for SDK 36 tests
           distribution: 'temurin'
           cache: gradle
 
@@ -57,7 +57,7 @@ jobs:
 
       - name: Unit tests, debug APK and release bundle
         working-directory: ss-v1
-        run: ./gradlew testDebugUnitTest assembleDebug bundleRelease --stacktrace
+        run: ./gradlew testDebugUnitTest assembleDebug bundleRelease --continue --stacktrace
 
       # Google Play requires 64-bit native libraries to support 16 KB memory pages.
       - name: Check 16 KB page size of native libraries

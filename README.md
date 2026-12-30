@@ -10,7 +10,7 @@ Languages: English, Русский, Ελληνικά, Español, Português (Bras
 
 ## Build and run
 
-Requirements: JDK 17 and the Android SDK (platform 36, build-tools 36.0.0), or just Android Studio.
+Requirements: JDK 21 (the unit tests need it) and the Android SDK (platform 36, build-tools 36.0.0), or just Android Studio.
 
 ```bash
 cd ss-v1
