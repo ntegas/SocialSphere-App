@@ -86,6 +86,22 @@ jobs:
           path: ss-v1/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
+      # Says only yes or no, never the key. A missing key means an empty map in the store version.
+      - name: Check that the Maps key is in the release bundle
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: |
+          if [ -z "$MAPS_API_KEY" ]; then
+            echo "::warning::MAPS_API_KEY secret is not set: do not publish this bundle, its map is empty."
+            exit 0
+          fi
+          case "$MAPS_API_KEY" in
+            AIza*) ;;
+            *) echo "::error::MAPS_API_KEY does not look like a Google Maps key."; exit 1 ;;
+          esac
+          unzip -p ss-v1/app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml \
+            | grep -aqF -- "$MAPS_API_KEY" && echo "Maps key: yes"
+
       # Unsigned on purpose: the upload key never leaves the owner's computer, where this file is signed.
       - name: Upload unsigned release bundle
         uses: actions/upload-artifact@v4
