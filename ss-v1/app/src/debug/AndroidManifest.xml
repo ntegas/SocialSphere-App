@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Только debug: «Голос» ещё не готов к релизу (см. ContactEditScreen). При выпуске функции перенести в src/main. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Голос (фаза 1, 2026-10-03): распознавание речи ТОЛЬКО on-device (SpeechRecognizer API 31+).
          Разрешение запрашивается лишь по тапу «Голос», не на старте. required="false": иначе
          RECORD_AUDIO неявно требует микрофон, и Play скроет приложение с устройств без него. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Своё имя под значком, чтобы не путать проверочную копию с версией из Google Play. -->
+    <application android:label="SocialSphere Test" tools:replace="android:label">
+        <activity android:name=".MainActivity" android:label="SocialSphere Test" tools:replace="android:label" />
+    </application>
 </manifest>

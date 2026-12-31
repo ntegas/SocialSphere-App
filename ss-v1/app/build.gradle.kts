@@ -65,7 +65,10 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
     debug {
-      // Без суффикса — проще устанавливать на телефон без конфликтов
+      // Отдельное приложение «SocialSphere Test»: ставится рядом с версией из Google Play
+      // (у неё другая подпись) и не видит её данные, поэтому проверять можно без риска.
+      applicationIdSuffix = ".debug"
+      versionNameSuffix = "-test"
     }
   }
   compileOptions {
