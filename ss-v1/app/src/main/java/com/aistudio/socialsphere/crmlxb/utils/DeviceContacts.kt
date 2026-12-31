@@ -27,7 +27,7 @@ data class DeviceContactRef(val contactId: Long?, val lookupKey: String?) {
     val legacyId: String? get() = contactId?.let { "${DeviceContacts.LEGACY_ID_PREFIX}$it" }
 }
 
-enum class ResolvedBy { LOOKUP_KEY, LEGACY_ID }
+enum class ResolvedBy { LOOKUP_KEY, LEGACY_ID, VERIFIED_ID }
 
 sealed class DeviceContactRead {
     /** Связанный контакт найден и прочитан. */
@@ -67,12 +67,21 @@ object DeviceContacts {
      * Читает связанный контакт. Порядок: разрешение → resolve (LOOKUP_KEY, иначе кэш-_ID) → чтение
      * строк Data ЭТОГО контакта. Любое исключение провайдера превращается в состояние результата.
      */
-    fun readLinked(context: Context, deviceContactId: String?, lookupKey: String?): DeviceContactRead {
+    fun readLinked(
+        context: Context, deviceContactId: String?, lookupKey: String?,
+        /** Тот ли это человек — спрашивается, только когда ключ не нашёлся, а запись с прежним _ID есть. */
+        isSamePerson: (ImportContactCandidate) -> Boolean = { false },
+    ): DeviceContactRead {
         if (deviceContactId.isNullOrBlank() && lookupKey.isNullOrBlank()) return DeviceContactRead.Gone
         if (!hasPermission(context)) return DeviceContactRead.PermissionDenied
         return try {
             val resolver = context.contentResolver
-            val resolved = resolve(resolver, deviceContactId, lookupKey) ?: return DeviceContactRead.Gone
+            val resolved = resolve(resolver, deviceContactId, lookupKey)
+                // LOOKUP_KEY локального контакта содержит имя и id аккаунта: он меняется после переименования или первой
+                // синхронизации с Google. Запись с прежним _ID годится, если её данные подтверждают, что это тот же человек.
+                ?: (if (lookupKey.isNullOrBlank()) null else resolve(resolver, deviceContactId, null))
+                    ?.let { Resolved(it.contactId, it.lookupKey, ResolvedBy.VERIFIED_ID) }
+                ?: return DeviceContactRead.Gone
             val cursor = resolver.query(
                 ContactsContract.Data.CONTENT_URI, ContactImporter.DATA_PROJECTION,
                 "${ContactsContract.Data.CONTACT_ID}=?", arrayOf(resolved.contactId.toString()), null
@@ -85,6 +94,7 @@ object DeviceContacts {
             val key = resolved.contactId.toString()
             val candidate = (rows[key] ?: ImportContactCandidate(id = "$LEGACY_ID_PREFIX$key"))
                 .let { c -> if (c.deviceLookupKey == null && resolved.lookupKey != null) c.copy(deviceLookupKey = resolved.lookupKey) else c }
+            if (resolved.by == ResolvedBy.VERIFIED_ID && !isSamePerson(candidate)) return DeviceContactRead.Gone
             DeviceContactRead.Found(candidate, DeviceContactRef(resolved.contactId, resolved.lookupKey ?: candidate.deviceLookupKey), resolved.by)
         } catch (e: SecurityException) {
             DeviceContactRead.PermissionDenied

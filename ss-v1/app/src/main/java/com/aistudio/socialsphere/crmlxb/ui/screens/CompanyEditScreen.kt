@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.socialsphere.crmlxb.data.AppStateStore
 import com.aistudio.socialsphere.crmlxb.model.*
 import com.aistudio.socialsphere.crmlxb.utils.label
+import com.aistudio.socialsphere.crmlxb.utils.withGeocodedPoint
 import androidx.compose.ui.res.stringResource
 import com.aistudio.socialsphere.crmlxb.R
 import com.aistudio.socialsphere.crmlxb.ui.theme.AppleTheme
@@ -574,7 +575,7 @@ fun CompanyEditScreen(
                                 else addresses.map { if (it.id == a.id) a else it }
                         },
                         onGeocoded = { a ->
-                            addresses = addresses.map { if (it.id == a.id) a else it }
+                            addresses = addresses.withGeocodedPoint(a)
                         }
                     )
                 }

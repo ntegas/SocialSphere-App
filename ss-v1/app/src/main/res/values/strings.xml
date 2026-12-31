@@ -362,7 +362,7 @@
     <string name="accent_amethyst">Amethyst</string>
     <string name="accent_terracotta">Terracotta</string>
     <string name="scan_title">Scan business card</string>
-    <string name="scan_hint">Take a photo of the card with your keyboard\'s text recognition, dictate it, or paste the text — the app will split it into fields.</string>
+    <string name="scan_hint">Photograph the card, choose a photo or paste its text. The app will sort it into fields, and you can check them before saving.</string>
     <string name="scan_text_label">Card text</string>
     <string name="scan_text_placeholder">Name, phone, e-mail, company, position…</string>
     <string name="scan_recognize">Recognize</string>
@@ -788,7 +788,7 @@
     <string name="imp_vcard_title">Import vCard (.vcf)</string>
     <string name="imp_pick_csv">Pick CSV file</string>
     <string name="imp_pick_vcard">Pick vCard file</string>
-    <string name="imp_csv_desc">Contact table. Headers: First name, Last name, Phone, Email, Company.</string>
+    <string name="imp_csv_desc">Exports from Google or Android Contacts, Outlook, Excel or your own table: names, phones, email, addresses, birthdays, notes and labels.</string>
     <string name="imp_vcard_desc">Standard contact format. Export from Gmail, iCloud, Outlook.</string>
     <string name="imp_preview">Preview</string>
     <string name="imp_selected">Selected: %1$d</string>
@@ -1099,10 +1099,9 @@
     <string name="cd_add_address">Add address</string>
     <string name="ce_latitude">Latitude</string>
     <string name="ce_longitude">Longitude</string>
-    <string name="ce_geocode_find">Find</string>
     <string name="ce_geocode_searching">Looking up coordinates…</string>
     <string name="ce_geocode_found">Coordinates found</string>
-    <string name="ce_geocode_not_found">Coordinates not found — enter manually</string>
+    <string name="ce_geocode_not_found">Point not found. Set it on the map.</string>
     <string name="cd_create_event">Event</string>
     <string name="cd_ford_empty_hint">Tap Edit to add</string>
     <string name="cd_email_action">Email</string>
@@ -1210,4 +1209,18 @@
     <string name="notif_no_next_step_body">Contacts without a task: %1$d</string>
     <!-- PERSISTENCE PACK #2 (2026-09-21): коммит записи в Room не удался -->
     <string name="write_failed_resynced">Couldn\'t save your changes. The screen now shows what is actually stored — please try again.</string>
+    <string name="imp_swap_names">Swap first and last name</string>
+    <string name="ce_map_pick">Set point on map</string>
+    <string name="ce_map_pick_hint">Move the map so the pin is on the right place.</string>
+    <string name="ce_map_pick_done">Use this point</string>
+    <string name="ce_geocode_by_address">Find by address</string>
+    <string name="ce_point_set">The point on the map is set</string>
+    <string name="ce_point_auto">No point yet: it will be looked up when you save</string>
+    <string name="ce_coords_manual">Coordinates</string>
+    <string name="sync_pull_updated">Contact updated from the phone</string>
+    <string name="sync_name_title">The phone has a different name</string>
+    <string name="sync_name_body">In the phone: %1$s. Replace the name on this card?</string>
+    <string name="sync_name_replace">Replace</string>
+    <string name="scan_from_gallery">Choose a photo</string>
+    <string name="scan_photo_failed">Could not get the photo. Please try again</string>
 </resources>

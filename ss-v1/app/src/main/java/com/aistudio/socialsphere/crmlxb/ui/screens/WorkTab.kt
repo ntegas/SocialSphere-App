@@ -242,6 +242,9 @@ fun androidx.compose.foundation.lazy.LazyListScope.workTab(contact: Contact, onN
         // ФИКС (2026-07-12, фидбэк владельца): блок и «+Добавить» видны ВСЕГДА.
         run {
             CardBlock(title = stringResource(R.string.cd_work_address)) {
+                // Скоуп уровня карточки: в самом диалоге он отменялся вместе с ним, и точка не успевала найтись
+                val addrScope = rememberCoroutineScope()
+                var editingAddr by remember { mutableStateOf<Address?>(null) }
                 var showAddrDialog by remember { mutableStateOf(false) }
 
                 workAddrs.forEach { addr ->
@@ -258,16 +261,20 @@ fun androidx.compose.foundation.lazy.LazyListScope.workTab(contact: Contact, onN
                             )
                             Text(addr.addressType.label(ctxLabel), style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.secondaryLabel)
                         }
+                        ActionSquare(Icons.Outlined.Edit, stringResource(R.string.common_edit)) {
+                            editingAddr = addr; showAddrDialog = true
+                        }
+                        Spacer(Modifier.width(8.dp))
                         ActionSquare(Icons.Outlined.Map, stringResource(R.string.cd_map)) {
                             if (addr.latitude != null && addr.longitude != null)
                                 com.aistudio.socialsphere.crmlxb.utils.ExternalActionHandler.openRouteByCoordinates(ctx, addr.latitude, addr.longitude)
                             else
-                                com.aistudio.socialsphere.crmlxb.utils.ExternalActionHandler.openRoute(ctx, "${addr.addressLine}, ${addr.city}")
+                                com.aistudio.socialsphere.crmlxb.utils.ExternalActionHandler.openRoute(ctx, addr.toQuery().full())
                         }
                     }
                     HorizontalDivider(color = AppleTheme.colors.separator, thickness = 0.5.dp)
                 }
-                TextButton(onClick = { showAddrDialog = true }) {
+                TextButton(onClick = { editingAddr = null; showAddrDialog = true }) {
                     Icon(Icons.Default.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.cd_add_address))
                 }
@@ -278,16 +285,15 @@ fun androidx.compose.foundation.lazy.LazyListScope.workTab(contact: Contact, onN
                     // сменить тип обратно на «домашний»/«другое» можно было только
                     // со вкладки Связь. Общий AddressEditDialog (AddressComponents.kt)
                     // даёт ПОЛНЫЙ список типов везде, как и задумано.
-                    val addrScope = rememberCoroutineScope()
                     AddressEditDialog(
-                        base = null,
+                        base = editingAddr,
                         ownerId = contact.id,
                         scope = addrScope,
                         // Новый адрес с ЭТОЙ вкладки по умолчанию — рабочий, иначе
                         // (дефолт HOME) он сразу пропал бы из списка Работы, в
                         // котором показаны только рабочие типы (workAddrs выше).
                         defaultType = AddressType.WORK,
-                        onDismiss = { showAddrDialog = false },
+                        onDismiss = { showAddrDialog = false; editingAddr = null },
                         onCommit = { a ->
                             val updated = if (allAddrs.none { it.id == a.id }) allAddrs + a
                                           else allAddrs.map { if (it.id == a.id) a else it }
@@ -296,7 +302,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.workTab(contact: Contact, onN
                         onGeocoded = { a ->
                             AppStateStore.getContact(contact.id)?.let { fresh ->
                                 AppStateStore.updateContact(fresh, fresh.copy(
-                                    addresses = fresh.addresses.map { if (it.id == a.id) a else it }
+                                    addresses = fresh.addresses.withGeocodedPoint(a)
                                 ))
                             }
                         }

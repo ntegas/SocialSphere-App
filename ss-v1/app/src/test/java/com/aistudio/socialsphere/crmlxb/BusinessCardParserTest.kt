@@ -274,4 +274,33 @@ class BusinessCardParserTest {
             card.company != card.position)
         assertTrue(card.emails.any { it.email == "kyritsis@logicom.net" })
     }
+
+    // ─── Визитки на остальных языках приложения и порядок ФИО ───
+
+    @Test
+    fun germanAndFrenchCards_positionAddressAndPhones() {
+        val de = BusinessCardParser.parse("Jörg Müller\nGeschäftsführer\nGrünwald Möbel GmbH\nTel: 089/1234567\nj.mueller@gruenwald.de\nKönigstraße 12, 80331 München")
+        assertEquals("Jörg" to "Müller", de.firstName to de.lastName)
+        assertEquals("Geschäftsführer", de.position)
+        assertEquals("Grünwald Möbel GmbH", de.company)
+        assertEquals(listOf("0891234567"), de.phones.map { it.number })
+        assertEquals(listOf("Königstraße 12, 80331 München"), de.addresses)
+        // Компания стоит выше имени и тоже с заглавных букв: имя подсказывает почта
+        val fr = BusinessCardParser.parse("Société Conseil\nHélène Lefèvre\nResponsable Développement\nh.lefevre@sg-conseil.fr\n8 rue de l'Église, 75015 Paris")
+        assertEquals("Hélène" to "Lefèvre", fr.firstName to fr.lastName)
+        assertEquals("Responsable Développement", fr.position)
+        assertEquals(1, fr.addresses.size)
+    }
+
+    @Test
+    fun surnameFirstWithPatronymic_isPutIntoTheRightFields() {
+        val c = BusinessCardParser.parse("Северный Ветер\nИванова Анна Сергеевна\n+7 (495) 123-45-67")
+        assertEquals(listOf("Анна", "Сергеевна", "Иванова"), listOf(c.firstName, c.middleName, c.lastName))
+    }
+
+    @Test
+    fun numbersOnNeighbouringLines_areNotGluedTogether() {
+        val c = BusinessCardParser.parse("Анна Иванова\n8 495 123 45 67\n8 916 765 43 21")
+        assertEquals(listOf("84951234567", "89167654321"), c.phones.map { it.number })
+    }
 }

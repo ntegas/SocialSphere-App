@@ -76,10 +76,8 @@ fun CheatSheetScreen(
     val lastNote     = AppStateStore.notes
         .filter { it.contactId == contact.id && !it.isLocked }
         .maxByOrNull { it.createdAt }
-    val upcomingEvents = AppStateStore.calendarItems.filter {
-        it.links.any { l -> l.targetId == contact.id } &&
-        it.status == CalendarItemStatus.ACTIVE
-    }.sortedBy { it.startDate }.take(3)
+    val upcomingEvents = contactNextEvents(AppStateStore.calendarItems, contact.id)
+    val tags = AppStateStore.tagsOfContact(contact.id)
     val familyRoles  = setOf("Муж","Жена","Партнёр","Отец","Мать","Сын","Дочь","Брат","Сестра")
     val familyRels   = AppStateStore.contactRelations.filter {
         (it.firstContactId == contact.id || it.secondContactId == contact.id) &&
@@ -89,15 +87,10 @@ fun CheatSheetScreen(
         }
     }
     val interests    = contact.personalDetails.filter {
-        it.category in setOf(
-            PersonalDetailCategory.INTERESTS,
-            PersonalDetailCategory.FOOD,
-            PersonalDetailCategory.DRINKS,
-            PersonalDetailCategory.HABITS
-        )
+        it.category in OVERVIEW_DETAIL_CATEGORIES
     }
     val restrictions = contact.personalDetails.filter {
-        it.category in setOf(PersonalDetailCategory.ALLERGIES, PersonalDetailCategory.RESTRICTIONS)
+        it.category in RESTRICTION_DETAIL_CATEGORIES
     }
     val dreamNotes   = AppStateStore.notes.filter {
         it.contactId == contact.id && it.type == NoteType.PERSONAL_DETAIL && !it.isLocked
@@ -214,7 +207,7 @@ fun CheatSheetScreen(
                     upcomingEvents.forEach { event ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), Arrangement.SpaceBetween) {
                             Text(event.title, fontSize = 14.sp, color = CsTx, modifier = Modifier.weight(1f))
-                            Text(event.startDate, fontSize = 13.sp, color = CsGold, fontWeight = FontWeight.SemiBold)
+                            Text(displayEventDate(event.effectiveDate()), fontSize = 13.sp, color = CsGold, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -248,11 +241,26 @@ fun CheatSheetScreen(
                 }
             }
 
+            // ── Теги ──
+            if (tags.isNotEmpty()) item {
+                CsBlock(stringResource(R.string.cd_tags), CsGold, Icons.Default.Star) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        tags.forEach { CsTag(it.name) }
+                    }
+                }
+            }
+
             // ── Интересы и вкусы (чипы) ──
             if (interests.isNotEmpty()) item {
                 CsBlock(stringResource(R.string.cs_interests), CsTerra, Icons.Default.TrackChanges) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        interests.forEach { CsTag(it.value) }
+                        interests.forEach { d ->
+                            // «Не нравится» без подписи читалось бы как интерес.
+                            CsTag(
+                                if (d.category == PersonalDetailCategory.INTERESTS) d.value
+                                else stringResource(R.string.label_value, d.category.label(ctxLabel), d.value)
+                            )
+                        }
                     }
                     if (restrictions.isNotEmpty()) {
                         Spacer(Modifier.height(11.dp))
@@ -325,7 +333,7 @@ fun CheatSheetScreen(
 
             // ── Пустое состояние ──
             if (!hasContact && impNotes.isEmpty() && lastNote == null &&
-                familyRels.isEmpty() && interests.isEmpty() && dreamNotes.isEmpty() &&
+                tags.isEmpty() && familyRels.isEmpty() && interests.isEmpty() && dreamNotes.isEmpty() &&
                 restrictions.isEmpty() &&
                 contact.canHelpWith.isNullOrBlank() && contact.iCanHelpWith.isNullOrBlank() &&
                 contact.talkingPoints.isNullOrBlank()

@@ -362,7 +362,7 @@
     <string name="accent_amethyst">Аметист</string>
     <string name="accent_terracotta">Терракот</string>
     <string name="scan_title">Сканировать визитку</string>
-    <string name="scan_hint">Сделайте фото визитки клавиатурой с распознаванием текста, надиктуйте или вставьте текст — приложение разложит его по полям.</string>
+    <string name="scan_hint">Сфотографируйте визитку, выберите готовое фото или вставьте текст. Приложение разложит его по полям, а вы проверите их перед сохранением.</string>
     <string name="scan_text_label">Текст визитки</string>
     <string name="scan_text_placeholder">Имя, телефон, e-mail, компания, должность…</string>
     <string name="scan_recognize">Распознать</string>
@@ -788,7 +788,7 @@
     <string name="imp_vcard_title">Импорт vCard (.vcf)</string>
     <string name="imp_pick_csv">Выбрать файл CSV</string>
     <string name="imp_pick_vcard">Выбрать файл vCard</string>
-    <string name="imp_csv_desc">Таблица с контактами. Заголовки: Имя, Фамилия, Телефон, Email, Компания.</string>
+    <string name="imp_csv_desc">Выгрузка из Контактов Google или Android, Outlook, Excel или своя таблица: имена, телефоны, почта, адреса, дни рождения, заметки и ярлыки.</string>
     <string name="imp_vcard_desc">Стандартный формат контактов. Экспортируй из Gmail, iCloud, Outlook.</string>
     <string name="imp_preview">Предварительный просмотр</string>
     <string name="imp_selected">Выбрано: %1$d</string>
@@ -1096,10 +1096,9 @@
     <string name="cd_add_address">Добавить адрес</string>
     <string name="ce_latitude">Широта</string>
     <string name="ce_longitude">Долгота</string>
-    <string name="ce_geocode_find">Найти</string>
     <string name="ce_geocode_searching">Ищем координаты…</string>
     <string name="ce_geocode_found">Координаты найдены</string>
-    <string name="ce_geocode_not_found">Координаты не найдены — введите вручную</string>
+    <string name="ce_geocode_not_found">Точка не найдена. Укажите её на карте.</string>
     <string name="cd_create_event">Событие</string>
     <string name="cd_ford_empty_hint">Нажмите «Изменить», чтобы добавить</string>
     <string name="cd_email_action">Email</string>
@@ -1207,4 +1206,18 @@
     <string name="notif_no_next_step_body">Контактов без задачи: %1$d</string>
     <!-- PERSISTENCE PACK #2 (2026-09-21): коммит записи в Room не удался -->
     <string name="write_failed_resynced">Не удалось сохранить изменения. Показаны данные, которые реально сохранены, — повторите попытку.</string>
+    <string name="imp_swap_names">Поменять имя и фамилию местами</string>
+    <string name="ce_map_pick">Указать на карте</string>
+    <string name="ce_map_pick_hint">Двигайте карту, чтобы метка встала на нужное место.</string>
+    <string name="ce_map_pick_done">Готово</string>
+    <string name="ce_geocode_by_address">Найти по адресу</string>
+    <string name="ce_point_set">Точка на карте указана</string>
+    <string name="ce_point_auto">Точки пока нет: найдём её при сохранении</string>
+    <string name="ce_coords_manual">Координаты</string>
+    <string name="sync_pull_updated">Контакт обновлён по данным телефона</string>
+    <string name="sync_name_title">В телефоне другое имя</string>
+    <string name="sync_name_body">В телефоне: %1$s. Заменить имя на карточке?</string>
+    <string name="sync_name_replace">Заменить</string>
+    <string name="scan_from_gallery">Выбрать фото</string>
+    <string name="scan_photo_failed">Не удалось получить фото. Попробуйте ещё раз</string>
 </resources>

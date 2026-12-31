@@ -362,7 +362,7 @@
     <string name="accent_amethyst">Αμέθυστος</string>
     <string name="accent_terracotta">Τερακότα</string>
     <string name="scan_title">Σάρωση κάρτας</string>
-    <string name="scan_hint">Βγάλτε φωτογραφία της κάρτας με την αναγνώριση κειμένου του πληκτρολογίου, υπαγορεύστε ή επικολλήστε το κείμενο — η εφαρμογή θα το χωρίσει σε πεδία.</string>
+    <string name="scan_hint">Φωτογραφίστε την κάρτα, επιλέξτε μια φωτογραφία ή επικολλήστε το κείμενο. Η εφαρμογή θα το χωρίσει σε πεδία και θα τα ελέγξετε πριν από την αποθήκευση.</string>
     <string name="scan_text_label">Κείμενο κάρτας</string>
     <string name="scan_text_placeholder">Όνομα, τηλέφωνο, e-mail, εταιρεία, θέση…</string>
     <string name="scan_recognize">Αναγνώριση</string>
@@ -788,7 +788,7 @@
     <string name="imp_vcard_title">Εισαγωγή vCard (.vcf)</string>
     <string name="imp_pick_csv">Επιλογή αρχείου CSV</string>
     <string name="imp_pick_vcard">Επιλογή αρχείου vCard</string>
-    <string name="imp_csv_desc">Πίνακας επαφών. Κεφαλίδες: Όνομα, Επώνυμο, Τηλέφωνο, Email, Εταιρεία.</string>
+    <string name="imp_csv_desc">Εξαγωγές από Επαφές Google ή Android, Outlook, Excel ή δικός σας πίνακας: ονόματα, τηλέφωνα, email, διευθύνσεις, γενέθλια, σημειώσεις και ετικέτες.</string>
     <string name="imp_vcard_desc">Τυπική μορφή επαφών. Εξαγωγή από Gmail, iCloud, Outlook.</string>
     <string name="imp_preview">Προεπισκόπηση</string>
     <string name="imp_selected">Επιλεγμένα: %1$d</string>
@@ -1096,10 +1096,9 @@
     <string name="cd_add_address">Προσθήκη διεύθυνσης</string>
     <string name="ce_latitude">Γεωγραφικό πλάτος</string>
     <string name="ce_longitude">Γεωγραφικό μήκος</string>
-    <string name="ce_geocode_find">Εύρεση</string>
     <string name="ce_geocode_searching">Αναζήτηση συντεταγμένων…</string>
     <string name="ce_geocode_found">Οι συντεταγμένες βρέθηκαν</string>
-    <string name="ce_geocode_not_found">Δεν βρέθηκαν συντεταγμένες — εισαγωγή χειροκίνητα</string>
+    <string name="ce_geocode_not_found">Το σημείο δεν βρέθηκε. Ορίστε το στον χάρτη.</string>
     <string name="cd_create_event">Εκδήλωση</string>
     <string name="cd_ford_empty_hint">Πατήστε «Επεξεργασία» για προσθήκη</string>
     <string name="cd_email_action">Email</string>
@@ -1208,4 +1207,18 @@
 
     <!-- PERSISTENCE PACK #2 (2026-09-21): commit εγγραφής στο Room απέτυχε -->
     <string name="write_failed_resynced">Δεν ήταν δυνατή η αποθήκευση των αλλαγών. Εμφανίζονται τα δεδομένα που είναι πραγματικά αποθηκευμένα — δοκιμάστε ξανά.</string>
+    <string name="imp_swap_names">Εναλλαγή ονόματος και επωνύμου</string>
+    <string name="ce_map_pick">Ορισμός στον χάρτη</string>
+    <string name="ce_map_pick_hint">Μετακινήστε τον χάρτη ώστε η πινέζα να δείχνει το σωστό σημείο.</string>
+    <string name="ce_map_pick_done">Επιλογή σημείου</string>
+    <string name="ce_geocode_by_address">Εύρεση με διεύθυνση</string>
+    <string name="ce_point_set">Το σημείο στον χάρτη έχει οριστεί</string>
+    <string name="ce_point_auto">Δεν υπάρχει σημείο: θα αναζητηθεί κατά την αποθήκευση</string>
+    <string name="ce_coords_manual">Συντεταγμένες</string>
+    <string name="sync_pull_updated">Η επαφή ενημερώθηκε από το τηλέφωνο</string>
+    <string name="sync_name_title">Το τηλέφωνο έχει διαφορετικό όνομα</string>
+    <string name="sync_name_body">Στο τηλέφωνο: %1$s. Αντικατάσταση του ονόματος στην κάρτα;</string>
+    <string name="sync_name_replace">Αντικατάσταση</string>
+    <string name="scan_from_gallery">Επιλογή φωτογραφίας</string>
+    <string name="scan_photo_failed">Δεν ήταν δυνατή η λήψη της φωτογραφίας. Δοκιμάστε ξανά</string>
 </resources>

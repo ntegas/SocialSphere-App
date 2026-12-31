@@ -581,14 +581,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.overviewTab(
 
     // ── R — RECREATION / Интересы ───────────────────────────
     item {
-        val interestCategories = setOf(
-            PersonalDetailCategory.INTERESTS,
-            PersonalDetailCategory.FOOD,
-            PersonalDetailCategory.DRINKS,
-            PersonalDetailCategory.HABITS,
-            PersonalDetailCategory.BRANDS
-        )
-        val interests = contact.personalDetails.filter { it.category in interestCategories }
+        val interests = contact.personalDetails.filter { it.category in OVERVIEW_DETAIL_CATEGORIES }
         var showAddInterest by remember { mutableStateOf(false) }
         var newInterestCat  by remember { mutableStateOf(PersonalDetailCategory.INTERESTS) }
         var newInterestVal  by remember { mutableStateOf("") }
@@ -706,11 +699,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.overviewTab(
         val dreamNotes = AppStateStore.notes.filter {
             it.contactId == contact.id && it.type == NoteType.PERSONAL_DETAIL
         }
-        val restrictCategories = setOf(
-            PersonalDetailCategory.ALLERGIES,
-            PersonalDetailCategory.RESTRICTIONS
-        )
-        val restrictions = contact.personalDetails.filter { it.category in restrictCategories }
+        val restrictions = contact.personalDetails.filter { it.category in RESTRICTION_DETAIL_CATEGORIES }
         var showAddDream by remember { mutableStateOf(false) }
         var newDreamVal  by remember { mutableStateOf("") }
         var pendingDeleteDream by remember { mutableStateOf<Note?>(null) }

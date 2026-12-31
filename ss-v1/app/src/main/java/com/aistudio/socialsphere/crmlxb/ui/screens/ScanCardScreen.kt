@@ -24,15 +24,14 @@ import androidx.compose.ui.unit.sp
 import com.aistudio.socialsphere.crmlxb.R
 import com.aistudio.socialsphere.crmlxb.model.*
 import com.aistudio.socialsphere.crmlxb.ui.theme.AppleTheme
+import com.aistudio.socialsphere.crmlxb.utils.BusinessCardOcr
 import com.aistudio.socialsphere.crmlxb.utils.BusinessCardParser
 import com.aistudio.socialsphere.crmlxb.utils.ImportContactCandidate
 import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
- * Сканер визитки. OCR-движка в стеке нет, поэтому экран принимает уже
- * распознанный/вставленный текст (с фото-OCR клавиатуры, надиктовки или вставки)
- * и раскладывает его через BusinessCardParser.
+ * Сканер визитки: снимок камерой, фото из галереи или вставленный текст → BusinessCardOcr → BusinessCardParser.
  *
  * V2.2 ИЗМЕНЕНИЕ: раньше этот экран сам показывал шаг проверки/правки полей и
  * сам создавал контакт (performImport) — второй, параллельный редактор рядом с
@@ -107,19 +106,38 @@ fun ScanCardScreen(
         return true
     }
 
-    // ── Камера → кадр → Tesseract-OCR (eng+rus+ell) → разбор в поля ──
+    var nothingRecognized by remember { mutableStateOf(false) }
+
+    fun recognizeAndParse(bmp: android.graphics.Bitmap) {
+        ocrRunning = true
+        nothingRecognized = false
+        scope.launch {
+            blurryWarning = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { BusinessCardOcr.isBlurry(bmp) }
+            val text = BusinessCardOcr.recognize(ctx, bmp, AppSettings.currentLanguage.value.code)
+            ocrRunning = false
+            if (text.isNotBlank()) rawText = text
+            // Раньше неудача была молчаливой: крутилка исчезала, и ничего не происходило.
+            nothingRecognized = !tryGoToDraft(text)
+        }
+    }
+
+    val galleryLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadCardPhoto(ctx, uri) }
+            if (bmp != null) recognizeAndParse(bmp)
+            else android.widget.Toast.makeText(ctx, R.string.scan_photo_failed, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // ── Камера → кадр → OCR → разбор в поля ──
     if (showCamera) {
         CardCameraScanner(
             onClose = { showCamera = false },
             onCaptured = { bmp ->
                 showCamera = false
-                ocrRunning = true
-                blurryWarning = com.aistudio.socialsphere.crmlxb.utils.BusinessCardOcr.isBlurry(bmp)
-                scope.launch {
-                    val text = com.aistudio.socialsphere.crmlxb.utils.BusinessCardOcr.recognize(ctx, bmp)
-                    if (text.isNotBlank()) { rawText = text; tryGoToDraft(text) }
-                    ocrRunning = false
-                }
+                recognizeAndParse(bmp)
             }
         )
         return
@@ -205,6 +223,15 @@ fun ScanCardScreen(
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.scan_capture))
             }
+            OutlinedButton(
+                onClick = { blurryWarning = false; galleryLauncher.launch("image/*") },
+                enabled = !ocrRunning,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.scan_from_gallery))
+            }
             OutlinedTextField(
                 value = rawText,
                 onValueChange = { rawText = it },
@@ -212,7 +239,6 @@ fun ScanCardScreen(
                 label = { Text(stringResource(R.string.scan_text_label)) },
                 placeholder = { Text(stringResource(R.string.scan_text_placeholder)) }
             )
-            var nothingRecognized by remember { mutableStateOf(false) }
             if (nothingRecognized) {
                 Text(
                     stringResource(R.string.scan_nothing_recognized),
@@ -233,3 +259,13 @@ fun ScanCardScreen(
         }
     }
 }
+
+/** Фото из галереи, уменьшенное при чтении: снимок на 50 Мп целиком в память не помещается. null — не изображение. */
+private fun loadCardPhoto(context: android.content.Context, uri: android.net.Uri): android.graphics.Bitmap? = try {
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2000) sample *= 2
+    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+} catch (e: Exception) { null }

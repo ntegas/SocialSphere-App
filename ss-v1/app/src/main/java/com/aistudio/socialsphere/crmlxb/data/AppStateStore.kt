@@ -1,5 +1,6 @@
 package com.aistudio.socialsphere.crmlxb.data
 
+import com.aistudio.socialsphere.crmlxb.utils.toQuery
 import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -3326,9 +3327,15 @@ object AppStateStore {
      *  коммитятся и чистят адреса, а этот поздний геокодер-insert выполняется
      *  ПОСЛЕ и "воскрешает" уже удалённый адрес. Через единый writer оба идут
      *  в submission order. */
-    fun setAddressCoords(addressId: String, lat: Double, lng: Double): Deferred<Unit> {
+    /** [forText] — текст, для которого искали точку: адрес за время поиска могли исправить, тогда точка чужая. */
+    fun setAddressCoords(
+        addressId: String, lat: Double, lng: Double,
+        forText: com.aistudio.socialsphere.crmlxb.utils.AddressQuery? = null,
+    ): Deferred<Unit> {
         val i = addresses.indexOfFirst { it.id == addressId }
         if (i < 0) return CompletableDeferred(Unit)
+        if (forText != null && addresses[i].toQuery() != forText)
+            return CompletableDeferred(Unit)
         if (addresses[i].latitude != null && addresses[i].longitude != null) return CompletableDeferred(Unit)
         val updated = addresses[i].copy(latitude = lat, longitude = lng)
         addresses[i] = updated

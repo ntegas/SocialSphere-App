@@ -31,6 +31,7 @@ import com.aistudio.socialsphere.crmlxb.model.*
 import com.aistudio.socialsphere.crmlxb.utils.ContactImporter
 import com.aistudio.socialsphere.crmlxb.utils.ContactNoteCodec
 import com.aistudio.socialsphere.crmlxb.utils.VcfImport
+import com.aistudio.socialsphere.crmlxb.utils.decodeCsvBytes
 import com.aistudio.socialsphere.crmlxb.utils.parseCsv
 import com.aistudio.socialsphere.crmlxb.utils.DuplicateStatus
 import com.aistudio.socialsphere.crmlxb.utils.ImportDuplicateCheck
@@ -110,11 +111,8 @@ fun ImportContactsScreen(
         coroutineScope.launch {
             try {
                 val candidates = withContext(Dispatchers.IO) {
-                    val content = context.contentResolver
-                        .openInputStream(uri)
-                        ?.bufferedReader()
-                        ?.readText() ?: ""
-                    parseCsv(content)
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                    parseCsv(decodeCsvBytes(bytes, AppSettings.currentLanguage.value.code))
                 }
                 if (candidates.isEmpty()) {
                     fileError = context.getString(R.string.imp_no_csv_contacts)
@@ -452,6 +450,19 @@ fun ImportPreviewScreen(
                             }
                         }) { Text(stringResource(R.string.imp_select_none)) }
                     }
+                    // Таблица могла быть подписана наоборот: одна кнопка меняет имя и фамилию у отмеченных.
+                    if (visibleCandidates.any { it.source == "CSV" }) {
+                        TextButton(onClick = {
+                            visibleCandidates.filter { it.selectedForImport }.forEach { vc ->
+                                val idx = candidates.indexOfFirst { it.id == vc.id }
+                                if (idx >= 0) candidates[idx] = candidates[idx].withSwappedNames()
+                            }
+                        }) {
+                            Icon(Icons.Default.SwapHoriz, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.imp_swap_names))
+                        }
+                    }
                 }
             }
             items(visibleCandidates, key = { it.id }) { candidate ->
@@ -473,6 +484,14 @@ fun ImportPreviewScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = listOfNotNull(candidate.firstName.trim(), candidate.middleName.trim().takeIf { it.isNotBlank() }, candidate.lastName.trim()).filter { it.isNotBlank() }.joinToString(" ").takeIf { it.isNotBlank() } ?: stringResource(R.string.imp_no_name), fontWeight = FontWeight.Bold)
+                            // Для таблиц видно, что стало именем, а что фамилией, ещё до импорта.
+                            if (candidate.source == "CSV" && candidate.lastName.isNotBlank()) {
+                                Text(
+                                    stringResource(R.string.label_value, stringResource(R.string.scan_first_name), candidate.firstName) + " · " +
+                                        stringResource(R.string.label_value, stringResource(R.string.scan_last_name), candidate.lastName),
+                                    style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.secondaryLabel
+                                )
+                            }
                             if (candidate.companyName != null || candidate.jobTitle != null) {
                                 Text(text = listOfNotNull(candidate.jobTitle, candidate.companyName).joinToString(stringResource(R.string.imp_job_at)), style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.brand)
                             }
@@ -500,6 +519,35 @@ fun ImportPreviewScreen(
         }
     }
 }
+
+/** День рождения из телефона/файла — одно событие для всех путей импорта: ежегодное и связанное с контактом. */
+internal fun addImportedBirthday(
+    context: android.content.Context, contactId: String, name: String, date: String,
+): kotlinx.coroutines.Deferred<Unit> {
+    val calId = java.util.UUID.randomUUID().toString()
+    val now = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+    return AppStateStore.addCalendarItem(
+        CalendarItem(
+            id = calId,
+            title = context.getString(R.string.imp_birthday_of, name.trim()),
+            type = CalendarItemType.BIRTHDAY,
+            status = CalendarItemStatus.ACTIVE,
+            importance = ImportanceLevel.NORMAL,
+            startDate = date,
+            isAllDay = true,
+            recurrenceRule = "FREQ=YEARLY",
+            recurrenceExplicitlySet = true,
+            reminders = emptyList(),
+            links = listOf(CalendarItemLink(id = java.util.UUID.randomUUID().toString(), calendarItemId = calId, targetType = CalendarTargetType.CONTACT, targetId = contactId)),
+            createdAt = now, updatedAt = now
+        )
+    )
+}
+
+internal fun ImportContactCandidate.withSwappedNames(): ImportContactCandidate = copy(
+    firstName = lastName, lastName = firstName,
+    phoneticFirstName = phoneticLastName, phoneticLastName = phoneticFirstName,
+)
 
 /** Инверсия роли для НАШЕГО контакта относительно смежного (см. androidRelationRole
  *  в ContactImporter.kt) — большинство ролей асимметричны и требуют знания пола
@@ -673,6 +721,7 @@ suspend fun performImport(selected: List<ImportContactCandidate>, context: andro
             id = contactId,
             firstName = candidate.firstName,
             lastName = candidate.lastName,
+            nickname = candidate.nickname.trim().ifBlank { null },
             middleName = candidate.middleName.ifBlank { null },
             namePrefix = candidate.namePrefix.ifBlank { null },
             nameSuffix = candidate.nameSuffix.ifBlank { null },
@@ -746,24 +795,7 @@ suspend fun performImport(selected: List<ImportContactCandidate>, context: andro
             it.links.any { l -> l.targetType == CalendarTargetType.CONTACT && l.targetId == contactId }
         }
         if (!candidate.birthday.isNullOrBlank() && !alreadyHasBirthday) {
-            val calId = java.util.UUID.randomUUID().toString()
-            AppStateStore.addCalendarItem(
-                CalendarItem(
-                    id = calId,
-                    title = context.getString(R.string.imp_birthday_of, "${candidate.firstName} ${candidate.lastName}"),
-                    type = CalendarItemType.BIRTHDAY,
-                    status = CalendarItemStatus.ACTIVE,
-                    importance = ImportanceLevel.NORMAL,
-                    startDate = candidate.birthday,
-                    isAllDay = true,
-                    recurrenceRule = "FREQ=YEARLY",
-                    recurrenceExplicitlySet = true,
-                    reminders = emptyList(), // Can add default reminder based on settings
-                    links = listOf(CalendarItemLink(id = java.util.UUID.randomUUID().toString(), calendarItemId = calId, targetType = CalendarTargetType.CONTACT, targetId = contactId)),
-                    createdAt = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME),
-                    updatedAt = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                )
-            )
+            addImportedBirthday(context, contactId, "${candidate.firstName} ${candidate.lastName}", candidate.birthday)
             birthdaysCreated++
         }
         
@@ -1005,24 +1037,7 @@ suspend fun mergeCandidate(candidate: ImportContactCandidate, context: android.c
     if (!candidate.birthday.isNullOrBlank()) {
         val hasBirthday = AppStateStore.calendarItems.any { it.type == CalendarItemType.BIRTHDAY && it.links.any { l -> l.targetId == existingId } }
         if (!hasBirthday) {
-            val calId = java.util.UUID.randomUUID().toString()
-            AppStateStore.addCalendarItem(
-                CalendarItem(
-                    id = calId,
-                    title = context.getString(R.string.imp_birthday_of, "${existingContact.firstName} ${existingContact.lastName}"),
-                    type = CalendarItemType.BIRTHDAY,
-                    status = CalendarItemStatus.ACTIVE,
-                    importance = ImportanceLevel.NORMAL,
-                    startDate = candidate.birthday,
-                    isAllDay = true,
-                    recurrenceRule = "FREQ=YEARLY",
-                    recurrenceExplicitlySet = true,
-                    reminders = emptyList(),
-                    links = listOf(CalendarItemLink(id = java.util.UUID.randomUUID().toString(), calendarItemId = calId, targetType = CalendarTargetType.CONTACT, targetId = existingId)),
-                    createdAt = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME),
-                    updatedAt = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                )
-            )
+            addImportedBirthday(context, existingId, "${existingContact.firstName} ${existingContact.lastName}", candidate.birthday)
             ImportResultStats.birthdaysCreated++
         }
     }

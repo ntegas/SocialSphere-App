@@ -10,21 +10,22 @@ import java.io.File
 /**
  * OCR-слой сканера визиток на Tesseract (Tesseract4Android, Apache-2.0).
  *
- * Языковые данные (fast-модели eng/rus/ell) вшиты в assets/tessdata и при первом
- * запуске копируются в приватную папку — Tesseract умеет читать только с ФС, не
- * из assets. Мультиязычная инициализация "eng+rus+ell" покрывает три языка
- * приложения (латиница + кириллица + греческий), которые ML Kit не поддерживает.
+ * Языковые данные (fast-модели всех языков приложения) вшиты в assets/tessdata и при первом запуске копируются в
+ * приватную папку — Tesseract умеет читать только с ФС, не из assets.
+ *
+ * Два прохода. Черновой (уменьшенный кадр, три алфавита сразу) находит, как повёрнута визитка и каким алфавитом она
+ * написана. Чистовой читает кадр нужными языками: на смеси «eng+rus+ell» Tesseract путает одинаковые буквы разных
+ * алфавитов, а немецких, французских, испанских и португальских букв в ней нет вовсе.
  *
  * Результат — «сырой» текст, который дальше раскладывает [BusinessCardParser].
  */
 object BusinessCardOcr {
-    private const val LANGS = "eng+rus+ell"
-    private val LANG_FILES = listOf("eng", "rus", "ell")
+    private const val ROUGH_LANGS = "eng+rus+ell"
+    private val LANG_FILES = listOf("eng", "rus", "ell", "deu", "fra", "spa", "por")
+    private const val ROUGH_SIDE = 800
+    private const val FINE_SIDE = 1600
 
-    /**
-     * Копирует traineddata из assets в filesDir/tesseract/tessdata при первом
-     * обращении и возвращает dataPath (родитель каталога tessdata).
-     */
+    /** Копирует traineddata из assets в filesDir/tesseract/tessdata и возвращает dataPath (родитель tessdata). */
     private fun ensureTessData(context: Context): String {
         val dataPath = File(context.filesDir, "tesseract")
         val tessdata = File(dataPath, "tessdata")
@@ -32,161 +33,159 @@ object BusinessCardOcr {
         LANG_FILES.forEach { lang ->
             val out = File(tessdata, "$lang.traineddata")
             if (!out.exists() || out.length() == 0L) {
-                context.assets.open("tessdata/$lang.traineddata").use { input ->
-                    out.outputStream().use { output -> input.copyTo(output) }
-                }
+                // Через временный файл: прерванное копирование не оставит обрезанную модель, которая потом «есть».
+                val part = File(tessdata, "$lang.part")
+                context.assets.open("tessdata/$lang.traineddata").use { input -> part.outputStream().use { input.copyTo(it) } }
+                if (!part.renameTo(out)) part.delete()
             }
         }
         return dataPath.absolutePath
     }
 
     /**
-     * Распознаёт текст визитки на изображении. Тяжёлая операция — выполняется на
-     * фоновом диспетчере. Возвращает распознанный текст (может быть пустым).
+     * Распознаёт текст визитки на изображении. Тяжёлая операция — выполняется на фоновом диспетчере.
+     * [appLanguage] — код языка приложения. Возвращает распознанный текст (может быть пустым).
      */
-    suspend fun recognize(context: Context, bitmap: Bitmap): String = withContext(Dispatchers.Default) {
-        val dataPath = ensureTessData(context)
-        val tess = TessBaseAPI()
+    suspend fun recognize(context: Context, bitmap: Bitmap, appLanguage: String = "en"): String = withContext(Dispatchers.Default) {
         try {
-            // ФИКС (2026-07-11, «билиберда» на выходе OCR): движок LSTM инициализировался
-            // с дефолтным PageSegMode 3 (полностью автоматическая сегментация страницы) —
-            // это режим для связного текста-страницы (колонки/абзацы), худший выбор для
-            // визитки, где текст — разрозненные короткие строки по углам. Индустриальный
-            // консенсус для такого layout — PSM_SPARSE_TEXT (11). OEM теперь тоже задаётся
-            // явно третьим параметром init() (API проверен по исходнику Tesseract4Android
-            // 4.9.0, не угадан) — раньше полагались на неявный дефолт библиотеки.
-            if (!tess.init(dataPath, LANGS, TessBaseAPI.OEM_LSTM_ONLY)) return@withContext ""
-            tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT
-            // Предобработка (фидбэк 2026-07-04 «плохо читает»): апскейл мелких
-            // кадров + ч/б с усиленным контрастом — заметно поднимает точность
-            // Tesseract на визитках при слабом свете/мелком шрифте.
-            val pre = preprocess(bitmap)
-
-            // ФИКС (2026-08-11, живая проверка: владелец прямо снял 2 визитки БОКОМ
-            // относительно кадра — не телефон дёрнулся между открытием камеры и
-            // снимком (это отдельный, уже исправленный класс бага через
-            // OrientationEventListener в CardCameraScanner), а сама визитка легла
-            // в кадр повёрнутой). Метаданные поворота устройства тут ничем не
-            // помогут — телефон был неподвижен и держался правильно, просто
-            // карточка внутри кадра оказалась боком. Tesseract4Android не даёт
-            // отдельного OSD-метода (проверено по исходнику библиотеки) без
-            // отдельной osd.traineddata модели — вместо этого пробуем все 4
-            // поворота предобработанного кадра и берём тот, где meanConfidence()
-            // реально выше: связный текст даёт куда более уверенное распознавание,
-            // чем та же картинка боком. Дороже (до 4 OCR-проходов вместо одного),
-            // но это разовое действие по кнопке, не то, что происходит в реальном
-            // времени — секунды ожидания за рабочий результат вместо гарантированной
-            // билиберды того стоят.
-            var best = ""
-            var bestConfidence = -1
-            for (degrees in intArrayOf(0, 90, 180, 270)) {
-                val candidate = if (degrees == 0) pre else rotateBitmapDegrees(pre, degrees)
-                tess.setImage(candidate)
-                val text = tess.getUTF8Text().orEmpty().trim()
-                val confidence = tess.meanConfidence()
-                if (confidence > bestConfidence) {
-                    bestConfidence = confidence
-                    best = text
+            val dataPath = ensureTessData(context)
+            val rough = prepare(bitmap, ROUGH_SIDE)
+            var degrees = 0
+            var bestScore = -1
+            var roughText = ""
+            withTess(dataPath, ROUGH_LANGS) { tess ->
+                // Визитка могла лечь в кадр боком или вверх ногами: берём поворот, где уверенно прочитано больше всего букв.
+                // (Средняя уверенность обманывает: одно случайное «слово» на боковом кадре бывает увереннее целой визитки.)
+                for (d in intArrayOf(0, 90, 180, 270)) {
+                    tess.setImage(rotated(rough, d))
+                    val text = tess.getUTF8Text().orEmpty()
+                    val score = confidentLetters(text, tess.wordConfidences() ?: IntArray(0))
+                    if (score > bestScore) { bestScore = score; degrees = d; roughText = text }
                 }
             }
-            best
+            var result = ""
+            withTess(dataPath, languagesFor(roughText, appLanguage)) { tess ->
+                tess.setImage(rotated(prepare(bitmap, FINE_SIDE), degrees))
+                result = tess.getUTF8Text().orEmpty().trim()
+            }
+            result.ifBlank { roughText.trim() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            android.util.Log.e("BusinessCardOcr", "recognition failed", e)
             ""
+        }
+    }
+
+    private inline fun withTess(dataPath: String, langs: String, block: (TessBaseAPI) -> Unit) {
+        val tess = TessBaseAPI()
+        try {
+            if (!tess.init(dataPath, langs, TessBaseAPI.OEM_LSTM_ONLY)) return
+            // Разрозненные короткие строки по углам визитки — режим «разреженный текст», а не страница.
+            tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT
+            block(tess)
         } finally {
             tess.recycle()
         }
     }
 
-    /** Поворот bitmap на кратные 90° градусы — для перебора ориентаций в [recognize]. */
-    private fun rotateBitmapDegrees(src: Bitmap, degrees: Int): Bitmap {
+    /** Сколько букв и цифр прочитано в словах с уверенностью от 60%. */
+    internal fun confidentLetters(text: String, confidences: IntArray): Int =
+        text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            .filterIndexed { i, _ -> (confidences.getOrNull(i) ?: 0) >= 60 }
+            .sumOf { w -> w.count { it.isLetterOrDigit() } }
+
+    /** Языки чистового прохода по алфавиту чернового текста. Почта и сайт всегда латиницей, поэтому eng есть везде. */
+    internal fun languagesFor(roughText: String, appLanguage: String): String {
+        val cyrillic = roughText.count { it in '\u0400'..'\u04FF' }
+        val greek = roughText.count { it in '\u0370'..'\u03FF' }
+        val latin = roughText.count { it in 'a'..'z' || it in 'A'..'Z' }
+        return when {
+            cyrillic > greek && cyrillic * 4 > latin -> "rus+eng"
+            greek * 4 > latin -> "ell+eng"
+            else -> when (appLanguage) {
+                "de" -> "deu+eng"
+                "fr" -> "fra+eng"
+                "es" -> "spa+eng"
+                "pt" -> "por+eng"
+                else -> "eng+deu+fra+spa+por"
+            }
+        }
+    }
+
+    private fun rotated(src: Bitmap, degrees: Int): Bitmap {
+        if (degrees == 0) return src
         val matrix = android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }
         return Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)
     }
 
-    /**
-     * Апскейл до ширины ≥1600px (Tesseract любит ~300dpi) + бинаризация по Соволе
-     * (Sauvola & Pietikäinen, 2000) — локальный адаптивный порог по среднему/
-     * стандартному отклонению яркости в окне вокруг пикселя.
-     *
-     * ФИКС (2026-07-27, диагностика с владельцем на реальном устройстве): раньше
-     * здесь был ГЛОБАЛЬНЫЙ линейный контраст (один множитель на всё изображение).
-     * Визитка снимается телефоном, а не сканируется — на фото почти всегда есть
-     * неровное освещение (тень от руки/телефона, блик от глянцевой поверхности
-     * визитки). Глобальный контраст усиливает и текст, и эту неровность одинаково:
-     * тёмная половина кадра уходит в сплошной чёрный, светлая — в сплошной белый,
-     * текст в обеих зонах теряется. Локальный порог считается ОТДЕЛЬНО для каждого
-     * пикселя по его же окрестности — тень и блик перестают влиять на соседние
-     * области, известная и проверенная техника именно для этого класса проблемы
-     * (не придумана здесь — Sauvola/Pietikäinen — общепринятый алгоритм из
-     * литературы по OCR-препроцессингу документов при неровном освещении).
-     */
-    private fun preprocess(src: Bitmap): Bitmap {
-        val minWidth = 1600
-        val scaled = if (src.width < minWidth) {
-            val k = minWidth.toFloat() / src.width
-            Bitmap.createScaledBitmap(src, minWidth, (src.height * k).toInt(), true)
-        } else src
-        val w = scaled.width
-        val h = scaled.height
+    /** Кадр нужного размера с выровненным светом. */
+    private fun prepare(src: Bitmap, longSide: Int): Bitmap {
+        val k = longSide.toFloat() / maxOf(src.width, src.height)
+        val w = (src.width * k).toInt().coerceAtLeast(1)
+        val h = (src.height * k).toInt().coerceAtLeast(1)
+        val scaled = if (w == src.width && h == src.height) src else Bitmap.createScaledBitmap(src, w, h, true)
         val pixels = IntArray(w * h)
         scaled.getPixels(pixels, 0, w, 0, 0, w, h)
-
-        // Яркость (luminance) по стандартным весам ITU-R BT.601.
-        val gray = IntArray(w * h)
         for (i in pixels.indices) {
             val p = pixels[i]
-            val r = (p shr 16) and 0xFF
-            val g = (p shr 8) and 0xFF
-            val b = p and 0xFF
-            gray[i] = (0.299 * r + 0.587 * g + 0.114 * b).toInt()
+            pixels[i] = (299 * ((p shr 16) and 0xFF) + 587 * ((p shr 8) and 0xFF) + 114 * (p and 0xFF)) / 1000
         }
+        val even = evenLight(pixels, w, h)
+        for (i in even.indices) even[i] = (0xFF shl 24) or (even[i] * 0x010101)
+        return Bitmap.createBitmap(even, w, h, Bitmap.Config.ARGB_8888)
+    }
 
-        // Интегральные изображения суммы и суммы квадратов — считают среднее и
-        // стандартное отклонение в любом прямоугольном окне за O(1) на пиксель,
-        // без них локальный порог для мегапиксельного фото не уложился бы в
-        // разумное время на телефоне.
+    /**
+     * Убирает тень и блик и делает тёмную визитку светлой: из яркости вычитается местный фон, остаток делится на местный
+     * контраст. Полутона СОХРАНЯЮТСЯ. Прежний порог «чёрное/белое» (Sauvola) рвал тонкие буквы, а светлый текст на тёмном
+     * фоне терял почти целиком: на тестовых визитках без него верно читается почти вдвое больше строк.
+     */
+    internal fun evenLight(gray: IntArray, w: Int, h: Int): IntArray {
+        val radius = (minOf(w, h) / 12).coerceAtLeast(1)
+        val mean = boxMean(w, h, radius) { gray[it].toDouble() }
+        // Тёмная визитка: в середине кадра большинство точек тёмные (фон), а средняя яркость выше из-за светлых букв.
+        val histogram = IntArray(256)
+        var count = 0
+        var sum = 0L
+        for (y in h / 6 until h - h / 6) for (x in w / 6 until w - w / 6) {
+            val v = gray[y * w + x].coerceIn(0, 255)
+            histogram[v]++; count++; sum += v
+        }
+        var median = 0
+        var seen = 0
+        while (median < 255) { seen += histogram[median]; if (seen * 2 >= count) break; median++ }
+        val dark = count > 0 && median < 110 && median < sum.toDouble() / count
+
+        val variance = boxMean(w, h, radius) { i -> (gray[i] - mean[i]).let { d -> (d * d).toDouble() } }
+        return IntArray(w * h) { i ->
+            val diff = if (dark) mean[i] - gray[i] else gray[i] - mean[i]
+            val contrast = maxOf(kotlin.math.sqrt(variance[i]), 12f)
+            (200 + diff / contrast * 45).toInt().coerceIn(0, 255)
+        }
+    }
+
+    /** Среднее в квадратном окне за O(1) на точку (интегральное изображение). */
+    private inline fun boxMean(w: Int, h: Int, r: Int, value: (Int) -> Double): FloatArray {
         val stride = w + 1
-        val sum = LongArray(stride * (h + 1))
-        val sumSq = LongArray(stride * (h + 1))
+        val integral = DoubleArray(stride * (h + 1))
         for (y in 0 until h) {
-            var rowSum = 0L
-            var rowSumSq = 0L
-            val rowAbove = y * stride
-            val rowHere = (y + 1) * stride
+            var row = 0.0
             for (x in 0 until w) {
-                val v = gray[y * w + x].toLong()
-                rowSum += v
-                rowSumSq += v * v
-                sum[rowHere + x + 1] = sum[rowAbove + x + 1] + rowSum
-                sumSq[rowHere + x + 1] = sumSq[rowAbove + x + 1] + rowSumSq
+                row += value(y * w + x)
+                integral[(y + 1) * stride + x + 1] = integral[y * stride + x + 1] + row
             }
         }
-
-        // Окно ~40-я часть меньшей стороны — достаточно, чтобы усреднить тень/блик,
-        // но не настолько крупное, чтобы «размыть» сам текст между окном и соседним.
-        val radius = (minOf(w, h) / 40).coerceIn(10, 30)
-        val k = 0.34
-        val rDynamicRange = 128.0
-        val out = IntArray(w * h)
+        val out = FloatArray(w * h)
         for (y in 0 until h) {
-            val y0 = (y - radius).coerceAtLeast(0)
-            val y1 = (y + radius).coerceAtMost(h - 1)
+            val y0 = maxOf(y - r, 0); val y1 = minOf(y + r, h - 1) + 1
             for (x in 0 until w) {
-                val x0 = (x - radius).coerceAtLeast(0)
-                val x1 = (x + radius).coerceAtMost(w - 1)
-                val area = (x1 - x0 + 1) * (y1 - y0 + 1)
-                val s = sum[(y1 + 1) * stride + (x1 + 1)] - sum[y0 * stride + (x1 + 1)] -
-                    sum[(y1 + 1) * stride + x0] + sum[y0 * stride + x0]
-                val sq = sumSq[(y1 + 1) * stride + (x1 + 1)] - sumSq[y0 * stride + (x1 + 1)] -
-                    sumSq[(y1 + 1) * stride + x0] + sumSq[y0 * stride + x0]
-                val mean = s.toDouble() / area
-                val variance = (sq.toDouble() / area) - mean * mean
-                val stddev = if (variance > 0) Math.sqrt(variance) else 0.0
-                val threshold = mean * (1 + k * (stddev / rDynamicRange - 1))
-                out[y * w + x] = if (gray[y * w + x] > threshold) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+                val x0 = maxOf(x - r, 0); val x1 = minOf(x + r, w - 1) + 1
+                val s = integral[y1 * stride + x1] - integral[y0 * stride + x1] - integral[y1 * stride + x0] + integral[y0 * stride + x0]
+                out[y * w + x] = (s / ((y1 - y0) * (x1 - x0))).toFloat()
             }
         }
-        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+        return out
     }
 
     /**

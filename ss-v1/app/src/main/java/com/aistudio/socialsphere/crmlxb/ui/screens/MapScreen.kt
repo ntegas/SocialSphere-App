@@ -56,7 +56,9 @@ data class MapLocationItem(
     val latLng: LatLng?,
     val relatedCompanyName: String? = null,
     val relatedCompanyId: String? = null,
-    val relatedPosition: String? = null
+    val relatedPosition: String? = null,
+    /** Текст адреса целиком: по нему ищется точка и проверяется, что найденная ещё актуальна. */
+    val query: AddressQuery,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -187,7 +189,8 @@ fun MapScreen(
                                 LatLng(address.latitude, address.longitude) else null,
                             relatedCompanyName = companyName,
                             relatedCompanyId = compRel?.companyId,
-                            relatedPosition = compRel?.position
+                            relatedPosition = compRel?.position,
+                            query = address.toQuery()
                         )
                     }
                     AddressOwnerType.COMPANY -> {
@@ -207,7 +210,8 @@ fun MapScreen(
                             latLng      = if (address.latitude != null && address.longitude != null)
                                 LatLng(address.latitude, address.longitude) else null,
                             relatedCompanyName = company.name,
-                            relatedCompanyId = company.id
+                            relatedCompanyId = company.id,
+                            query = address.toQuery()
                         )
                     }
                 }
@@ -215,9 +219,9 @@ fun MapScreen(
         }
     }
 
-    // Сессионный кэш геокодинга: адреса без координат получают точку на карте
-    val geoCache = remember { mutableStateMapOf<String, LatLng>() }
-    val coordsOf: (MapLocationItem) -> LatLng? = { it.latLng ?: geoCache[it.addressId] }
+    // Сессионный кэш геокодинга. Ключ — текст адреса, а не его id: исправленный адрес не получает точку старого.
+    val geoCache = remember { mutableStateMapOf<AddressQuery, LatLng>() }
+    val coordsOf: (MapLocationItem) -> LatLng? = { it.latLng ?: geoCache[it.query] }
 
     val filteredList by remember(mapObjects, searchQuery, selectedTab, relFilter, customRelFilter, groupFilter, companyFilter, positionFilter) {
         derivedStateOf {
@@ -265,27 +269,15 @@ fun MapScreen(
     // и появлялись лишь по тапу). Результат пишем в БД (setAddressCoords) — точка
     // больше не теряется и карта не геокодит заново при следующих открытиях.
     LaunchedEffect(filteredList) {
-        val pending = filteredList
-            .filter { it.latLng == null && !geoCache.containsKey(it.addressId) }
-            .take(200)
-        if (pending.isEmpty()) return@LaunchedEffect
-        val resolved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val geocoder = android.location.Geocoder(context, java.util.Locale.getDefault())
-            pending.mapNotNull { obj ->
-                try {
-                    val query = listOf(obj.addressLine, obj.city, obj.country)
-                        .filter { it.isNotBlank() }.joinToString(", ")
-                    if (query.isBlank()) return@mapNotNull null
-                    @Suppress("DEPRECATION")
-                    val hit = geocoder.getFromLocationName(query, 1)?.firstOrNull()
-                        ?: return@mapNotNull null
-                    obj.addressId to LatLng(hit.latitude, hit.longitude)
-                } catch (e: Exception) { null }
-            }
+        val pending = filteredList.filter { it.latLng == null && !geoCache.containsKey(it.query) }.take(200)
+        for (obj in pending) {
+            val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                AddressGeocoder.locate(context, obj.query)
+            } ?: continue
+            geoCache[obj.query] = LatLng(found.lat, found.lng)
+            // Персистим координаты в БД, чтобы не геокодить заново и точки не пропадали
+            AppStateStore.setAddressCoords(obj.addressId, found.lat, found.lng, obj.query)
         }
-        geoCache.putAll(resolved)
-        // Персистим координаты в БД, чтобы не геокодить заново и точки не пропадали
-        resolved.forEach { (id, ll) -> AppStateStore.setAddressCoords(id, ll.latitude, ll.longitude) }
     }
 
     // Геокодим выбранный контакт по требованию: если у его адреса нет координат
@@ -293,23 +285,12 @@ fun MapScreen(
     // появился и карта на нём сцентрировалась.
     LaunchedEffect(selectedItem) {
         val sel = selectedItem ?: return@LaunchedEffect
-        if (sel.latLng != null || geoCache.containsKey(sel.addressId)) return@LaunchedEffect
-        val resolved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (!android.location.Geocoder.isPresent()) return@withContext null
-            try {
-                val query = listOf(sel.addressLine, sel.city, sel.country)
-                    .filter { it.isNotBlank() }.joinToString(", ")
-                if (query.isBlank()) return@withContext null
-                @Suppress("DEPRECATION")
-                android.location.Geocoder(context, java.util.Locale.getDefault())
-                    .getFromLocationName(query, 1)?.firstOrNull()
-                    ?.let { LatLng(it.latitude, it.longitude) }
-            } catch (e: Exception) { null }
-        }
-        if (resolved != null) {
-            geoCache[sel.addressId] = resolved
-            AppStateStore.setAddressCoords(sel.addressId, resolved.latitude, resolved.longitude)
-        }
+        if (sel.latLng != null || geoCache.containsKey(sel.query)) return@LaunchedEffect
+        val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            AddressGeocoder.locate(context, sel.query)
+        } ?: return@LaunchedEffect
+        geoCache[sel.query] = LatLng(found.lat, found.lng)
+        AppStateStore.setAddressCoords(sel.addressId, found.lat, found.lng, sel.query)
     }
     val listItems = filteredList
 

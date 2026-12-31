@@ -340,7 +340,7 @@
     <string name="accent_amethyst">Amethyst</string>
     <string name="accent_terracotta">Terrakotta</string>
     <string name="scan_title">Visitenkarte scannen</string>
-    <string name="scan_hint">Erfasse die Karte mit der Texterkennung deiner Tastatur, diktiere sie oder füge den Text ein – die App teilt ihn in Felder auf.</string>
+    <string name="scan_hint">Fotografiere die Karte, wähle ein Foto oder füge den Text ein. Die App verteilt ihn auf Felder, die du vor dem Speichern prüfen kannst.</string>
     <string name="scan_text_label">Kartentext</string>
     <string name="scan_text_placeholder">Name, Telefon, E-Mail, Firma, Position…</string>
     <string name="scan_recognize">Erkennen</string>
@@ -737,7 +737,7 @@
     <string name="imp_vcard_title">vCard importieren (.vcf)</string>
     <string name="imp_pick_csv">CSV-Datei auswählen</string>
     <string name="imp_pick_vcard">vCard-Datei auswählen</string>
-    <string name="imp_csv_desc">Kontakttabelle. Spalten: Vorname, Nachname, Telefon, E-Mail, Firma.</string>
+    <string name="imp_csv_desc">Exporte aus Google- oder Android-Kontakten, Outlook, Excel oder eigene Tabelle: Namen, Telefonnummern, E-Mail, Adressen, Geburtstage, Notizen und Labels.</string>
     <string name="imp_vcard_desc">Standard-Kontaktformat. Export aus Gmail, iCloud, Outlook.</string>
     <string name="imp_preview">Vorschau</string>
     <string name="imp_selected">Ausgewählt: %1$d</string>
@@ -1035,10 +1035,9 @@
     <string name="cd_add_address">Adresse hinzufügen</string>
     <string name="ce_latitude">Breitengrad</string>
     <string name="ce_longitude">Längengrad</string>
-    <string name="ce_geocode_find">Suchen</string>
     <string name="ce_geocode_searching">Koordinaten werden gesucht…</string>
     <string name="ce_geocode_found">Koordinaten gefunden</string>
-    <string name="ce_geocode_not_found">Koordinaten nicht gefunden – bitte manuell eingeben</string>
+    <string name="ce_geocode_not_found">Punkt nicht gefunden. Setze ihn auf der Karte.</string>
     <string name="cd_create_event">Termin</string>
     <string name="cd_ford_empty_hint">Zum Hinzufügen auf Bearbeiten tippen</string>
     <string name="cd_email_action">E-Mail</string>
@@ -1182,4 +1181,18 @@
     <string name="voice_err_network">The recognizer reported a network error. This test uses on-device recognition only — try another language or check the offline language packs.</string>
     <string name="voice_err_other">Voice recognition failed. Try again.</string>
     <string name="label_value">%1$s: %2$s</string>
+    <string name="imp_swap_names">Vor- und Nachnamen tauschen</string>
+    <string name="ce_map_pick">Auf der Karte setzen</string>
+    <string name="ce_map_pick_hint">Verschiebe die Karte, bis die Nadel an der richtigen Stelle steht.</string>
+    <string name="ce_map_pick_done">Übernehmen</string>
+    <string name="ce_geocode_by_address">Nach Adresse suchen</string>
+    <string name="ce_point_set">Der Punkt auf der Karte ist gesetzt</string>
+    <string name="ce_point_auto">Noch kein Punkt: Er wird beim Speichern gesucht</string>
+    <string name="ce_coords_manual">Koordinaten</string>
+    <string name="sync_pull_updated">Kontakt aus dem Telefon aktualisiert</string>
+    <string name="sync_name_title">Im Telefon steht ein anderer Name</string>
+    <string name="sync_name_body">Im Telefon: %1$s. Namen auf dieser Karte ersetzen?</string>
+    <string name="sync_name_replace">Ersetzen</string>
+    <string name="scan_from_gallery">Foto auswählen</string>
+    <string name="scan_photo_failed">Foto konnte nicht geladen werden. Bitte erneut versuchen</string>
 </resources>

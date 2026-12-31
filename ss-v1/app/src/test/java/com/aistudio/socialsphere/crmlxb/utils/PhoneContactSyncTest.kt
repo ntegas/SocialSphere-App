@@ -374,6 +374,55 @@ class PhoneContactSyncTest {
         assertEquals("L10", roomContact().deviceLookupKey)
     }
 
+    /** Локальный контакт переименовали или он впервые ушёл в Google: ключ другой, запись та же. */
+    @Test
+    fun lookupKeyChanged_sameIdAndSamePerson_linkIsRepaired() {
+        add(socialContact(key = "L-old", phones = listOf(ContactPhone("p1", "c1", "+7 900 111-22-33", PhoneType.MOBILE, true))))
+        androidAnna()
+        assertTrue(pull() is PhoneSyncResult.Applied)
+        assertEquals("L10", roomContact().deviceLookupKey)
+    }
+
+    @Test
+    fun lookupKeyChanged_otherPersonUnderTheSameId_isLinkGone() {
+        add(socialContact(first = "Пётр", last = "Сидоров", key = "L-old", phones = listOf(ContactPhone("p1", "c1", "+79998887766", PhoneType.MOBILE, true))))
+        androidAnna()
+        assertEquals(PhoneSyncResult.LinkGone, pull())
+    }
+
+    @Test
+    fun birthdayFromPhone_isAddedOnce() {
+        add(socialContact())
+        androidAnna().rows.add(FakeContactsProvider.Row(ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE,
+            mapOf(ContactsContract.Data.DATA1 to "--05-30", ContactsContract.Data.DATA2 to ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY.toString())))
+        assertTrue(pull() is PhoneSyncResult.Applied)
+        assertEquals(PhoneSyncResult.NothingNew, pull())
+        val b = AppStateStore.calendarItems.single { it.type == CalendarItemType.BIRTHDAY }
+        assertEquals("--05-30" to "c1", b.startDate to b.links.single().targetId)
+    }
+
+    @Test
+    fun differentNameInPhone_isReported_andReplacedOnlyOnRequest() {
+        add(socialContact(first = "Аня", last = "Иванова")); androidAnna()
+        pull()
+        assertEquals("само не перезаписывается", "Аня", roomContact().firstName)
+        val dev = awaitOffMain { PhoneContactSync.differentPhoneName(ctx, "c1") }!!
+        runBlocking { PhoneContactSync.applyPhoneName("c1", dev)!!.await() }
+        assertEquals("Анна", roomContact().firstName)
+        assertNull(awaitOffMain { PhoneContactSync.differentPhoneName(ctx, "c1") })
+    }
+
+    @Test
+    fun picker_findsByNumberAndAnyWordOrder_andPutsTheSamePersonFirst() {
+        fun d(id: String, f: String, l: String, n: String) = ImportContactCandidate(id = id, firstName = f, lastName = l,
+            phones = listOf(ContactPhone("p$id", id, n, PhoneType.MOBILE, true)))
+        val all = listOf(d("1", "Анна", "Белова", "+7 900 000-00-01"), d("2", "Яна", "Котова", "+7 900 111-22-33"))
+        val c = socialContact(first = "Яна", phones = listOf(ContactPhone("p", "c1", "89001112233", PhoneType.MOBILE, true)))
+        assertEquals(listOf("2", "1"), PhoneContactSync.pickerList(c, all, "").map { it.id })
+        assertEquals(listOf("2"), PhoneContactSync.pickerList(c, all, "котова ян").map { it.id })
+        assertEquals(listOf("2"), PhoneContactSync.pickerList(c, all, "900 111").map { it.id })
+    }
+
     /** Идентичность — не имя и не номер: контакт с тем же именем/номером, но другим LOOKUP_KEY, не подменяет связь. */
     @Test
     fun identityIsLookupKey_notNameOrPhone() {
