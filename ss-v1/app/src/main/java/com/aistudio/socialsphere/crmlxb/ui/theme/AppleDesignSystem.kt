@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
+import com.aistudio.socialsphere.crmlxb.utils.uppercaseLabel
 
 // ============================================================================
 // 1. COLOR TOKENS  (значения взяты напрямую из HTML-референса)
@@ -317,7 +318,7 @@ object AppleShapes {
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     // Капсовый заголовок секции: Manrope 600, трекинг .16em как в макете.
     Text(
-        text = text.uppercase(),
+        text = text.uppercaseLabel(),
         color = AppleTheme.colors.secondaryLabel,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,

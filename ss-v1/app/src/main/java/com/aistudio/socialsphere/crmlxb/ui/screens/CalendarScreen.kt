@@ -743,7 +743,7 @@ fun CalendarTimelineRow(event: CalendarItem, isLast: Boolean, isToday: Boolean =
         ) {
             Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(event.type.label(ctxLabel).uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    Text(event.type.label(ctxLabel).uppercaseLabel(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
                         letterSpacing = 0.08.em, color = typeColor, modifier = Modifier.weight(1f),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (time.isNotEmpty())

@@ -200,7 +200,7 @@ object ExternalActionHandler {
                 safelyStartIntent(context, intent)
             }
         } else {
-            Toast.makeText(context, context.getString(R.string.ext_messenger_open_failed, messenger.type.labelKey()), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.ext_messenger_open_failed, messenger.type.label(context)), Toast.LENGTH_SHORT).show()
         }
     }
 

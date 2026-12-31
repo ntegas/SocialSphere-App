@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import com.aistudio.socialsphere.crmlxb.utils.uppercaseLabel
 
 // ── Палитра аватаров (5 градиентов из прототипа; порядок стабилен) ──────────
 object AureliaAvatars {
@@ -815,7 +816,7 @@ fun AureliaCapsLabel(
     color: Color = AppleTheme.colors.tertiaryLabel,
 ) {
     Text(
-        text.uppercase(),
+        text.uppercaseLabel(),
         fontSize = 11.sp,
         fontWeight = FontWeight.W700,
         letterSpacing = 0.14.em,

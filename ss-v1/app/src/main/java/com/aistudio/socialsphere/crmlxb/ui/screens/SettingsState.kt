@@ -15,7 +15,11 @@ import com.aistudio.socialsphere.crmlxb.utils.ContactNameFormat
 enum class AppLanguage(val code: String, val displayName: String, val badge: String) {
     ENGLISH("en", "English", "En"),
     RUSSIAN("ru", "Русский", "Ru"),
-    GREEK("el", "Ελληνικά", "Ελ")
+    GREEK("el", "Ελληνικά", "Ελ"),
+    SPANISH("es", "Español", "Es"),
+    PORTUGUESE("pt", "Português (Brasil)", "Pt"),
+    GERMAN("de", "Deutsch", "De"),
+    FRENCH("fr", "Français", "Fr")
 }
 
 /** Акцент-цвет приложения (бренд). Значения из макета Aurelia. */

@@ -297,7 +297,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.notesTab(
         }
         if (dreamNotes.isNotEmpty()) {
             Text(
-                stringResource(R.string.cd_goals_dreams).uppercase(),
+                stringResource(R.string.cd_goals_dreams).uppercaseLabel(),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp,

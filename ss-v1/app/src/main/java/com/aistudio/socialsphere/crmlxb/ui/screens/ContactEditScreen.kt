@@ -39,6 +39,7 @@ import com.aistudio.socialsphere.crmlxb.data.DraftDate
 import com.aistudio.socialsphere.crmlxb.model.*
 import com.aistudio.socialsphere.crmlxb.ui.theme.SocialShape
 import com.aistudio.socialsphere.crmlxb.utils.label
+import com.aistudio.socialsphere.crmlxb.utils.withGeocodedPoint
 import com.aistudio.socialsphere.crmlxb.utils.relationRoleLabel
 import com.aistudio.socialsphere.crmlxb.utils.inverseRelationRole
 import com.aistudio.socialsphere.crmlxb.utils.roleOfLabel
@@ -923,7 +924,10 @@ fun ContactEditScreen(
                             else contactsPermLauncher.launch(android.Manifest.permission.READ_CONTACTS)
                         }
                     )
-                    CaptureActionButton(
+                    // «Голос» пока только показывает распознанный текст и ничего не сохраняет —
+                    // до завершения функции кнопка есть лишь в debug-сборке (как и разрешение
+                    // RECORD_AUDIO: src/debug/AndroidManifest.xml).
+                    if (com.aistudio.socialsphere.crmlxb.BuildConfig.DEBUG) CaptureActionButton(
                         icon = Icons.Default.Mic, label = stringResource(R.string.ce_capture_voice),
                         modifier = Modifier.weight(1f), onClick = { showVoice = true }
                     )
@@ -1526,14 +1530,14 @@ fun ContactEditScreen(
             // Важные даты: существующий механизм CalendarItem + CalendarItemLink — НЕ поле Contact.
             FormCard {
                 Text(stringResource(R.string.ce_important_dates), style = MaterialTheme.typography.labelSmall, color = AppleTheme.colors.secondaryLabel)
-                val existingDates = remember(originalContact?.id) {
-                    // Тот же отбор, что на карточке (ContactCardData.kt): форма и карточка не расходятся в том, что считать датой.
+                // Тот же отбор, что на карточке (ContactCardData.kt): форма и карточка не расходятся в том, что считать датой.
+                // Без remember: дата, добавленная после открытия формы, появляется сразу.
+                val existingDates =
                     if (originalContact == null) emptyList() else contactCardDates(AppStateStore.calendarItems, originalContact.id)
-                }
                 existingDates.forEach { ci ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(ci.title, style = MaterialTheme.typography.bodyMedium)
-                        Text(ci.startDate, style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.secondaryLabel)
+                        Text(com.aistudio.socialsphere.crmlxb.utils.displayEventDate(ci.startDate), style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.secondaryLabel)
                     }
                 }
                 newDatesDraft.forEachIndexed { idx, d ->
@@ -1643,7 +1647,7 @@ fun ContactEditScreen(
                                 else draftAddresses.map { if (it.id == a.id) a else it }
                         },
                         onGeocoded = { a ->
-                            draftAddresses = draftAddresses.map { if (it.id == a.id) a else it }
+                            draftAddresses = draftAddresses.withGeocodedPoint(a)
                         }
                     )
                 }

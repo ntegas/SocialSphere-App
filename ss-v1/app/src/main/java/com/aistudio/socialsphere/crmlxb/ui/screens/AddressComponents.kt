@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +25,12 @@ import com.aistudio.socialsphere.crmlxb.model.AddressType
 import com.aistudio.socialsphere.crmlxb.ui.theme.AppleTheme
 import com.aistudio.socialsphere.crmlxb.ui.theme.SocialShape
 import com.aistudio.socialsphere.crmlxb.utils.label
+import com.aistudio.socialsphere.crmlxb.utils.AddressGeocoder
+import com.aistudio.socialsphere.crmlxb.utils.AddressQuery
+import com.aistudio.socialsphere.crmlxb.utils.toQuery
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * ЕДИНЫЙ диалог адреса (форма контакта, вкладка Связь, далее — везде).
@@ -79,6 +86,10 @@ fun AddressEditDialog(
     // пользователя в этом сеансе), а не любым непустым/предзаполненным текстом.
     var latLngManuallyEdited by remember(base?.id) { mutableStateOf(false) }
     var geocodeStatus by remember(base?.id) { mutableStateOf<String?>(null) }
+    var searching  by remember(base?.id) { mutableStateOf(false) }
+    var showPicker by remember(base?.id) { mutableStateOf(false) }
+    var showCoords by remember(base?.id) { mutableStateOf(false) }
+    fun typedQuery() = AddressQuery(aLine.trim(), aDistrict.trim(), aCity.trim(), aPostal.trim(), aCountry.trim())
     com.aistudio.socialsphere.crmlxb.ui.theme.AureliaFormSheet(
         title = stringResource(if (base == null) R.string.ce_new_address else R.string.ce_edit_address),
         onDismiss = onDismiss,
@@ -93,8 +104,11 @@ fun AddressEditDialog(
             // в этом сеансе (latLngManuallyEdited), а не любое непустое значение
             // поля — иначе предзаполнение из base не даёт пере-геокодингу
             // сработать после правки адреса (см. фикс 2026-07-22 выше).
-            val manualLat = if (latLngManuallyEdited) aLat.trim().toDoubleOrNull() else null
-            val manualLng = if (latLngManuallyEdited) aLng.trim().toDoubleOrNull() else null
+            // Нужны обе координаты и в допустимых пределах: половина пары дала бы точку в случайном месте.
+            val enteredLat = if (latLngManuallyEdited) aLat.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in -90.0..90.0 } else null
+            val enteredLng = if (latLngManuallyEdited) aLng.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in -180.0..180.0 } else null
+            val manualLat = enteredLat.takeIf { enteredLng != null }
+            val manualLng = enteredLng.takeIf { enteredLat != null }
             val newAddr = Address(
                 id          = base?.id ?: java.util.UUID.randomUUID().toString(),
                 ownerType   = ownerType,
@@ -113,19 +127,8 @@ fun AddressEditDialog(
             // Геокодим один раз при сохранении, только если координаты не введены
             // вручную — карта не зависит от повторного геокодинга при каждом открытии.
             if (manualLat == null && addressChanged && onGeocoded != null) scope.launch {
-                val ll = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    if (!android.location.Geocoder.isPresent()) return@withContext null
-                    try {
-                        val q = listOf(newAddr.addressLine, newAddr.city, newAddr.country)
-                            .filter { it.isNotBlank() }.joinToString(", ")
-                        if (q.isBlank()) return@withContext null
-                        @Suppress("DEPRECATION")
-                        android.location.Geocoder(ctxLabel, java.util.Locale.getDefault())
-                            .getFromLocationName(q, 1)?.firstOrNull()
-                            ?.let { it.latitude to it.longitude }
-                    } catch (e: Exception) { null }
-                }
-                if (ll != null) onGeocoded(newAddr.copy(latitude = ll.first, longitude = ll.second))
+                val found = withContext(Dispatchers.IO) { AddressGeocoder.locate(ctxLabel, newAddr.toQuery()) }
+                if (found != null) onGeocoded(newAddr.copy(latitude = found.lat, longitude = found.lng))
             }
         },
         secondaryText = stringResource(R.string.common_cancel),
@@ -152,45 +155,71 @@ fun AddressEditDialog(
             AddressType.values().map { it.label(ctxLabel) }) { picked ->
             aType = AddressType.values().firstOrNull { it.label(ctxLabel) == picked } ?: aType
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            OutlinedTextField(value = aLat, onValueChange = { aLat = it; latLngManuallyEdited = true },
+        // ── Точка на карте: поставить рукой или найти по тексту; координаты цифрами — по желанию ──
+        val point = aLat.trim().toDoubleOrNull()?.let { la -> aLng.trim().toDoubleOrNull()?.let { ln -> la to ln } }
+        val textChanged = base != null && (base.addressLine != aLine.trim() || base.city != aCity.trim() || base.country != aCountry.trim())
+        // Адрес переписали, а точку нет — старая точка при сохранении сбросится и будет найдена заново.
+        val pointIsStale = textChanged && !latLngManuallyEdited
+        Text(
+            geocodeStatus ?: stringResource(if (point != null && !pointIsStale) R.string.ce_point_set else R.string.ce_point_auto),
+            style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.secondaryLabel
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { showPicker = true }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.ce_map_pick), maxLines = 2)
+            }
+            OutlinedButton(
+                enabled = !searching && (aLine.isNotBlank() || aCity.isNotBlank()),
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    val q = typedQuery()
+                    searching = true
+                    geocodeStatus = ctxLabel.getString(R.string.ce_geocode_searching)
+                    scope.launch {
+                        val found = withContext(Dispatchers.IO) { AddressGeocoder.locate(ctxLabel, q) }
+                        searching = false
+                        if (found != null && q == typedQuery()) {
+                            aLat = found.lat.toString(); aLng = found.lng.toString()
+                            // Найденное кнопкой — осознанное решение этого сеанса, как и ручной ввод: переживает сохранение.
+                            latLngManuallyEdited = true
+                            geocodeStatus = ctxLabel.getString(R.string.ce_geocode_found)
+                        } else geocodeStatus = ctxLabel.getString(R.string.ce_geocode_not_found)
+                    }
+                }
+            ) { Text(stringResource(R.string.ce_geocode_by_address), maxLines = 2) }
+        }
+        TextButton(onClick = { showCoords = !showCoords }) { Text(stringResource(R.string.ce_coords_manual)) }
+        if (showCoords) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = aLat, onValueChange = { aLat = it; latLngManuallyEdited = true; geocodeStatus = null },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                 label = { Text(stringResource(R.string.ce_latitude)) },
                 modifier = Modifier.weight(1f), singleLine = true, shape = SocialShape.Small)
-            OutlinedTextField(value = aLng, onValueChange = { aLng = it; latLngManuallyEdited = true },
+            OutlinedTextField(value = aLng, onValueChange = { aLng = it; latLngManuallyEdited = true; geocodeStatus = null },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                 label = { Text(stringResource(R.string.ce_longitude)) },
                 modifier = Modifier.weight(1f), singleLine = true, shape = SocialShape.Small)
-            androidx.compose.material3.TextButton(onClick = {
-                if (aLine.isBlank() && aCity.isBlank()) return@TextButton
-                geocodeStatus = ctxLabel.getString(R.string.ce_geocode_searching)
-                scope.launch {
-                    val ll = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        if (!android.location.Geocoder.isPresent()) return@withContext null
-                        try {
-                            val q = listOf(aLine, aCity, aCountry).filter { it.isNotBlank() }.joinToString(", ")
-                            if (q.isBlank()) return@withContext null
-                            @Suppress("DEPRECATION")
-                            android.location.Geocoder(ctxLabel, java.util.Locale.getDefault())
-                                .getFromLocationName(q, 1)?.firstOrNull()
-                                ?.let { it.latitude to it.longitude }
-                        } catch (e: Exception) { null }
+        }
+        if (showPicker) MapPointPicker(
+            start = if (pointIsStale) null else point?.let { com.google.android.gms.maps.model.LatLng(it.first, it.second) },
+            query = typedQuery(),
+            onDismiss = { showPicker = false },
+            onPicked = { ll ->
+                showPicker = false
+                aLat = ll.latitude.toString(); aLng = ll.longitude.toString()
+                latLngManuallyEdited = true
+                geocodeStatus = null
+                // Пустые поля заполняем адресом выбранной точки; написанное пользователем не трогаем.
+                if (aLine.isBlank() || aCity.isBlank() || aCountry.isBlank()) scope.launch {
+                    val d = withContext(Dispatchers.IO) { AddressGeocoder.describe(ctxLabel, ll.latitude, ll.longitude) } ?: return@launch
+                    if (aLine.isBlank()) {
+                        aLine = d.line
+                        if (aDistrict.isBlank()) aDistrict = d.district
+                        if (aPostal.isBlank()) aPostal = d.postalCode
                     }
-                    if (ll != null) {
-                        aLat = ll.first.toString(); aLng = ll.second.toString()
-                        // Найденные кнопкой координаты — тоже осознанное решение
-                        // пользователя в этом сеансе, не просто предзаполнение из
-                        // base: должны пережить onConfirm так же, как ручной ввод.
-                        latLngManuallyEdited = true
-                        geocodeStatus = ctxLabel.getString(R.string.ce_geocode_found)
-                    } else {
-                        geocodeStatus = ctxLabel.getString(R.string.ce_geocode_not_found)
-                    }
+                    if (aCity.isBlank()) aCity = d.city
+                    if (aCountry.isBlank()) aCountry = d.country
                 }
-            }) { Text(stringResource(R.string.ce_geocode_find)) }
-        }
-        geocodeStatus?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.secondaryLabel)
-        }
+            }
+        )
     }
 }

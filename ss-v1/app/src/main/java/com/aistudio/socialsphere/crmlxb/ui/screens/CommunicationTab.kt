@@ -237,6 +237,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
         // ФИКС (2026-07-12, фидбэк владельца): блок и «+Добавить» видны ВСЕГДА.
         run {
             CardBlock(title = stringResource(R.string.cd_addresses)) {
+                var editingAddr by remember { mutableStateOf<Address?>(null) }
                 var showAddrDialog by remember { mutableStateOf(false) }
                 // Скоуп уровня карточки: переживает закрытие диалога (геокод в фоне)
                 val addrScope = rememberCoroutineScope()
@@ -255,16 +256,20 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
                             )
                             Text(addr.addressType.label(ctxLabel), style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.secondaryLabel)
                         }
+                        ActionSquare(Icons.Outlined.Edit, stringResource(R.string.common_edit)) {
+                            editingAddr = addr; showAddrDialog = true
+                        }
+                        Spacer(Modifier.width(8.dp))
                         ActionSquare(Icons.Outlined.Map, stringResource(R.string.cd_map)) {
                             if (addr.latitude != null && addr.longitude != null)
                                 com.aistudio.socialsphere.crmlxb.utils.ExternalActionHandler.openRouteByCoordinates(ctx, addr.latitude, addr.longitude)
                             else
-                                com.aistudio.socialsphere.crmlxb.utils.ExternalActionHandler.openRoute(ctx, "${addr.addressLine}, ${addr.city}")
+                                com.aistudio.socialsphere.crmlxb.utils.ExternalActionHandler.openRoute(ctx, addr.toQuery().full())
                         }
                     }
                     HorizontalDivider(color = AppleTheme.colors.separator, thickness = 0.5.dp)
                 }
-                TextButton(onClick = { showAddrDialog = true }) {
+                TextButton(onClick = { editingAddr = null; showAddrDialog = true }) {
                     Icon(Icons.Default.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
                     Text(stringResource(R.string.cd_add_address))
                 }
@@ -273,10 +278,10 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
                     // ЕДИНЫЙ диалог адреса (AddressComponents.kt) — со ВСЕМИ типами:
                     // смена «домашний → рабочий» переносит адрес на вкладку Работа.
                     AddressEditDialog(
-                        base = null,
+                        base = editingAddr,
                         ownerId = contact.id,
                         scope = addrScope,
-                        onDismiss = { showAddrDialog = false },
+                        onDismiss = { showAddrDialog = false; editingAddr = null },
                         onCommit = { a ->
                             val updated = if (allAddrs.none { it.id == a.id }) allAddrs + a
                                           else allAddrs.map { if (it.id == a.id) a else it }
@@ -285,7 +290,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
                         onGeocoded = { a ->
                             AppStateStore.getContact(contact.id)?.let { fresh ->
                                 AppStateStore.updateContact(fresh, fresh.copy(
-                                    addresses = fresh.addresses.map { if (it.id == a.id) a else it }
+                                    addresses = fresh.addresses.withGeocodedPoint(a)
                                 ))
                             }
                         }
@@ -343,16 +348,24 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
                 if (long) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT
             ).show()
 
+        // Имя в телефоне другое — спрашиваем, а не перезаписываем молча и не делаем вид, что обновлять нечего.
+        var phoneName by remember { mutableStateOf<ImportContactCandidate?>(null) }
+        var loadingList by remember { mutableStateOf(false) }
+
         fun loadDevices(thenShow: Boolean) {
+            if (loadingList) return
+            loadingList = true
             scope.launch {
                 val list = try {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ContactImporter.getDeviceContacts(ctx) }
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ContactImporter.getDeviceContacts(ctx, includeNameOnly = true) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: SecurityException) {
                     toast(R.string.sync_permission_needed, long = true); return@launch
                 } catch (e: Exception) {
                     toast(R.string.sync_failed, long = true); return@launch
+                } finally {
+                    loadingList = false
                 }
                 deviceList = list
                 if (thenShow) showLink = true
@@ -379,7 +392,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
                 val result = PhoneContactSync.pullFromPhone(ctx, contact.id)
                 when (uiActionFor(result)) {
                     SyncUiAction.SHOW_APPLIED -> (result as PhoneSyncResult.Applied).let {
-                        toast(R.string.sync_pull_result, it.phones, it.emails, it.addresses, if (it.workplace) 1 else 0, long = true)
+                        if (it.phones + it.emails + it.addresses == 0 && !it.workplace) toast(R.string.sync_pull_updated)
+                        else toast(R.string.sync_pull_result, it.phones, it.emails, it.addresses, if (it.workplace) 1 else 0, long = true)
                     }
                     SyncUiAction.SHOW_NOTHING_NEW -> toast(R.string.sync_pull_nothing)
                     SyncUiAction.REQUEST_PERMISSION -> {
@@ -390,8 +404,10 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
                     SyncUiAction.OFFER_RELINK -> showGone = true      // объясняем и предлагаем «Связать заново»
                     SyncUiAction.SHOW_FAILED -> toast(R.string.sync_failed, long = true)
                     SyncUiAction.OPEN_PICKER -> ensureThen(true)      // не связан
-                    SyncUiAction.NONE -> {}                           // сбой записи: сообщение уже показал корневой экран
+                    SyncUiAction.NONE -> {}                            // сбой записи: сообщение уже показал корневой экран
                 }
+                if (result is PhoneSyncResult.Applied || result == PhoneSyncResult.NothingNew)
+                    phoneName = PhoneContactSync.differentPhoneName(ctx, contact.id)
             } finally { busy = false }
         }
         fun pullFromPhone() { scope.launch { doPull() } }
@@ -401,7 +417,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = { ensureThen(true) }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = { ensureThen(true) }, enabled = !loadingList && !busy, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.Link, null, Modifier.size(16.dp).padding(end = 4.dp))
                 Text(
                     stringResource(
@@ -427,6 +443,16 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
             )
         }
 
+        phoneName?.let { dev ->
+            com.aistudio.socialsphere.crmlxb.ui.theme.AureliaConfirmDialog(
+                onDismiss = { phoneName = null },
+                title = stringResource(R.string.sync_name_title),
+                text = stringResource(R.string.sync_name_body, listOf(dev.firstName, dev.middleName, dev.lastName).filter { it.isNotBlank() }.joinToString(" ")),
+                confirmText = stringResource(R.string.sync_name_replace),
+                onConfirm = { PhoneContactSync.applyPhoneName(contact.id, dev); phoneName = null }
+            )
+        }
+
         if (showGone) {
             com.aistudio.socialsphere.crmlxb.ui.theme.AureliaConfirmDialog(
                 onDismiss = { showGone = false },
@@ -438,9 +464,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
         }
 
         if (showLink) {
-            val filtered = deviceList.filter {
-                "${it.firstName} ${it.middleName} ${it.lastName}".contains(search, ignoreCase = true)
-            }
+            val filtered = remember(deviceList, search) { PhoneContactSync.pickerList(contact, deviceList, search) }
             com.aistudio.socialsphere.crmlxb.ui.theme.AureliaSheet(onDismiss = { showLink = false; search = "" }) {
                 Text(
                     stringResource(R.string.sync_pick_contact),
@@ -455,18 +479,24 @@ fun androidx.compose.foundation.lazy.LazyListScope.communicationTab(contact: Con
                     placeholder = { Text(stringResource(R.string.ce_search_contact)) }
                 )
                 Spacer(Modifier.height(8.dp))
-                filtered.take(20).forEach { d ->
-                    Text(
-                        "${d.firstName} ${d.lastName}".trim().ifBlank { d.phones.firstOrNull()?.number ?: "—" },
-                        style = MaterialTheme.typography.bodyMedium,
+                filtered.take(50).forEach { d ->
+                    Column(
                         modifier = Modifier.fillMaxWidth()
                             .clickable {
                                 // Связь = LOOKUP_KEY + кэш-id парой (устойчива к смене _ID/имени/номера)
                                 PhoneContactSync.link(contact, d)
                                 showLink = false; search = ""
+                                // Сразу подтягиваем данные: раньше связь сохранялась молча, и казалось, что ничего не произошло.
+                                pullFromPhone()
                             }
                             .padding(vertical = 8.dp)
-                    )
+                    ) {
+                        val name = listOf(d.firstName, d.middleName, d.lastName).filter { it.isNotBlank() }.joinToString(" ")
+                        val channel = d.phones.firstOrNull()?.number ?: d.emails.firstOrNull()?.email
+                        Text(name.ifBlank { channel ?: "—" }, style = MaterialTheme.typography.bodyMedium)
+                        if (name.isNotBlank() && channel != null)
+                            Text(channel, style = MaterialTheme.typography.bodySmall, color = AppleTheme.colors.secondaryLabel)
+                    }
                 }
             }
         }

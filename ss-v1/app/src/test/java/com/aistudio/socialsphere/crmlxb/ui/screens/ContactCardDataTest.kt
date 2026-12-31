@@ -106,4 +106,18 @@ class ContactCardDataTest {
         )
         assertEquals(listOf("early", "late"), contactCardGiftEvents(items, "c1").map { it.id })
     }
+
+    @Test fun everyDetailCategory_hasAPlaceOnTheOverview() {
+        assertEquals(PersonalDetailCategory.entries.toSet(), OVERVIEW_DETAIL_CATEGORIES + RESTRICTION_DETAIL_CATEGORIES)
+        assertTrue((OVERVIEW_DETAIL_CATEGORIES intersect RESTRICTION_DETAIL_CATEGORIES).isEmpty())
+    }
+
+    @Test fun cheatSheet_birthdayIsNotCrowdedOutByPastEvents() {
+        val today = java.time.LocalDate.of(2026, 12, 31)
+        val items = listOf(
+            ev("m1", CalendarItemType.MEETING, "c1", "2024-01-01"), ev("m2", CalendarItemType.MEETING, "c1", "2024-02-01"),
+            ev("m3", CalendarItemType.MEETING, "c1", "2024-03-01"), ev("b", CalendarItemType.BIRTHDAY, "c1", "1990-01-05"),
+            ev("m4", CalendarItemType.MEETING, "c1", "2027-01-03"))
+        assertEquals(listOf("m4", "b"), contactNextEvents(items, "c1", today).map { it.id })
+    }
 }

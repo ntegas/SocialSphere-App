@@ -15,12 +15,14 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- Сканер визитки (OCR по фото с камеры) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Камера и геолокация не обязательны: иначе разрешения делают их обязательными и Play
+         прячет приложение на планшетах и Chromebook без задней камеры или GPS. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-    <!-- Голос (фаза 1, 2026-10-03): распознавание речи ТОЛЬКО on-device (SpeechRecognizer API 31+).
-         Разрешение запрашивается лишь по тапу «Голос», не на старте. required="false": иначе
-         RECORD_AUDIO неявно требует микрофон, и Play скроет приложение с устройств без него. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
     <!-- ФИКС (2026-07-11, найдено при живой проверке #81 на реальном устройстве):
          без этого разрешения BiometricManager.canAuthenticate() считает биометрию
          недоступной ДАЖЕ при настроенном отпечатке — BiometricGate.isAvailable()

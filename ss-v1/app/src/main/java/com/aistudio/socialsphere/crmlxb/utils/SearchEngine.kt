@@ -31,12 +31,25 @@ sealed class SearchResult {
 // ─── Main search engine ───────────────────────────────────────
 object SearchEngine {
 
+    /** Контекст с языком приложения для подписей enum'ов: labelKey() — русские ключи модели, и поиск
+     *  «friend»/«finance» в нерусском интерфейсе ничего не находил. null — хранилище ещё не подключено. */
+    private fun labelContext(): android.content.Context? = AppStateStore.localizedAppContext()
+
+    /** Номер совпадает и при другом форматировании: «694123» находит «+30 694 123…». */
+    private fun phoneMatches(number: String, q: String): Boolean {
+        if (number.contains(q)) return true
+        if (q.any { it.isLetter() }) return false
+        val digits = q.filter { it.isDigit() }
+        return digits.length >= 3 && number.filter { it.isDigit() }.contains(digits)
+    }
+
     /** Search only contacts with rich field matching. */
     fun searchContacts(query: String): List<SearchResult.ContactResult> {
         if (query.isBlank()) return emptyList()
         val q = query.trim().searchNormalize()
+        val labels = labelContext()
         return AppStateStore.contacts.mapNotNull { contact ->
-            scoreContact(contact, q)
+            scoreContact(contact, q, labels)
         }.sortedByDescending { it.score }
     }
 
@@ -44,13 +57,14 @@ object SearchEngine {
     fun searchCompanies(query: String): List<SearchResult.CompanyResult> {
         if (query.isBlank()) return emptyList()
         val q = query.trim().searchNormalize()
+        val labels = labelContext()
         return AppStateStore.companies.mapNotNull { company ->
-            scoreCompany(company, q)
+            scoreCompany(company, q, labels)
         }.sortedByDescending { it.score }
     }
 
     // ── Contact scoring ────────────────────────────────────────
-    private fun scoreContact(contact: Contact, q: String): SearchResult.ContactResult? {
+    private fun scoreContact(contact: Contact, q: String, labels: android.content.Context?): SearchResult.ContactResult? {
         var score = 0
         var matchField = ""
 
@@ -71,7 +85,7 @@ object SearchEngine {
 
         // Phone
         contact.phones.forEach { p ->
-            if (p.number.contains(q)) { score += 70; matchField = "phone" }
+            if (phoneMatches(p.number, q)) { score += 70; matchField = "phone" }
         }
         // Email
         contact.emails.forEach { e ->
@@ -136,8 +150,9 @@ object SearchEngine {
         // Тип отношений (стандартный лейбл) — главный ИЛИ любой из второстепенных
         // (Contact.secondaryRelationshipTypes, решение владельца 2026-07-23: один
         // главный тип + произвольное число второстепенных).
-        if (contact.relationshipType.labelKey().searchNormalize().contains(q)) { score += 15; matchField = "type" }
-        if (contact.secondaryRelationshipTypes.any { it.labelKey().searchNormalize().contains(q) }) { score += 10; matchField = "type" }
+        fun typeLabel(t: RelationshipType) = (labels?.let { t.label(it) } ?: t.labelKey()).searchNormalize()
+        if (typeLabel(contact.relationshipType).contains(q)) { score += 15; matchField = "type" }
+        if (contact.secondaryRelationshipTypes.any { typeLabel(it).contains(q) }) { score += 10; matchField = "type" }
 
         // Заметки контакта из общего стора (contact.notes на собранном объекте
         // может быть пустым — заметки живут в AppStateStore.notes)
@@ -150,14 +165,14 @@ object SearchEngine {
     }
 
     // ── Company scoring ────────────────────────────────────────
-    private fun scoreCompany(company: Company, q: String): SearchResult.CompanyResult? {
+    private fun scoreCompany(company: Company, q: String, labels: android.content.Context?): SearchResult.CompanyResult? {
         var score = 0
         var matchField = ""
 
         if (company.name.searchNormalize().startsWith(q))  { score += 100; matchField = "company_name" }
         else if (company.name.searchNormalize().contains(q)){ score += 80;  matchField = "company_name" }
 
-        if (company.industry.labelKey().searchNormalize().contains(q)) { score += 60; matchField = "industry" }
+        if ((labels?.let { company.industry.label(it) } ?: company.industry.labelKey()).searchNormalize().contains(q)) { score += 60; matchField = "industry" }
         if (company.description?.searchNormalize()?.contains(q) == true) { score += 40; matchField = "description" }
         if (company.website?.searchNormalize()?.contains(q) == true) { score += 30; matchField = "website" }
 
@@ -194,11 +209,20 @@ enum class CompanySortOrder { NAME_AZ, NAME_ZA, MOST_CONTACTS, RECENTLY_ADDED }
 enum class ContactSortField { FIRST_NAME, LAST_NAME }
 enum class ContactNameFormat { FIRST_NAME_FIRST, LAST_NAME_FIRST }
 
+/** Диакритика латиницы и греческого для сортировки и алфавитного индекса: É → E, Ά → Α, иначе такие имена
+ *  уходили после Z/Ω отдельной «буквой». Кириллицу не трогаем: Й и Ё — самостоятельные буквы. */
+internal fun String.foldForSort(): String = buildString {
+    for (ch in this@foldForSort) {
+        val base = Normalizer.normalize(ch.toString(), Normalizer.Form.NFD).first()
+        append(if (Character.UnicodeBlock.of(base) == Character.UnicodeBlock.CYRILLIC) ch else base)
+    }
+}
+
 /** Ключ сортировки контакта по выбранному полю (given-name-primary vs
  *  family-name-primary — как SORT_ORDER_PRIMARY/ALTERNATIVE в AOSP). */
 fun contactSortKey(contact: Contact, field: ContactSortField): String = when (field) {
-    ContactSortField.FIRST_NAME -> "${contact.firstName} ${contact.lastName}".trim().lowercase()
-    ContactSortField.LAST_NAME  -> "${contact.lastName} ${contact.firstName}".trim().lowercase()
+    ContactSortField.FIRST_NAME -> "${contact.firstName} ${contact.lastName}".trim().foldForSort().lowercase()
+    ContactSortField.LAST_NAME  -> "${contact.lastName} ${contact.firstName}".trim().foldForSort().lowercase()
 }
 
 /** Буква для алфавитной группировки/индекса — по тому же полю, что и сортировка. */
@@ -207,7 +231,7 @@ fun contactSortLetter(contact: Contact, field: ContactSortField): String {
         ContactSortField.FIRST_NAME -> contact.firstName.ifEmpty { contact.lastName }
         ContactSortField.LAST_NAME  -> contact.lastName.ifEmpty { contact.firstName }
     }
-    return primary.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "#"
+    return primary.trim().take(1).foldForSort().firstOrNull()?.uppercaseChar()?.toString() ?: "#"
 }
 
 /** Полное имя контакта в выбранном формате отображения (DISPLAY_ORDER),
@@ -348,8 +372,8 @@ fun List<Company>.applyCompanyFilters(
     }
 
     return when (sortOrder) {
-        CompanySortOrder.NAME_AZ        -> list.sortedBy { it.name.lowercase() }
-        CompanySortOrder.NAME_ZA        -> list.sortedByDescending { it.name.lowercase() }
+        CompanySortOrder.NAME_AZ        -> list.sortedBy { it.name.foldForSort().lowercase() }
+        CompanySortOrder.NAME_ZA        -> list.sortedByDescending { it.name.foldForSort().lowercase() }
         CompanySortOrder.MOST_CONTACTS  -> list.sortedByDescending {
             AppStateStore.companyRelations.count { r -> r.companyId == it.id }
         }

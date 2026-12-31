@@ -1,5 +1,6 @@
 package com.aistudio.socialsphere.crmlxb.data
 
+import com.aistudio.socialsphere.crmlxb.utils.toQuery
 import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -7,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.aistudio.socialsphere.crmlxb.R
 import com.aistudio.socialsphere.crmlxb.model.*
+import com.aistudio.socialsphere.crmlxb.utils.appLocalized
 import com.aistudio.socialsphere.crmlxb.data.local.*
 import com.aistudio.socialsphere.crmlxb.ui.screens.AppSettings
 import com.aistudio.socialsphere.crmlxb.utils.MergeResolution
@@ -277,6 +279,9 @@ object AppStateStore {
         isInitialized = true
         scope.launch { loadInitialData() }
     }
+
+    /** applicationContext с языком, выбранным в приложении (null — хранилище ещё не подключено). */
+    internal fun localizedAppContext(): Context? = appContext?.appLocalized()
 
     /** Откуда брать БД, когда хранилище поднимает не MainActivity, а
      *  BroadcastReceiver в холодном процессе. В проде — тот же синглтон, что
@@ -3322,9 +3327,15 @@ object AppStateStore {
      *  коммитятся и чистят адреса, а этот поздний геокодер-insert выполняется
      *  ПОСЛЕ и "воскрешает" уже удалённый адрес. Через единый writer оба идут
      *  в submission order. */
-    fun setAddressCoords(addressId: String, lat: Double, lng: Double): Deferred<Unit> {
+    /** [forText] — текст, для которого искали точку: адрес за время поиска могли исправить, тогда точка чужая. */
+    fun setAddressCoords(
+        addressId: String, lat: Double, lng: Double,
+        forText: com.aistudio.socialsphere.crmlxb.utils.AddressQuery? = null,
+    ): Deferred<Unit> {
         val i = addresses.indexOfFirst { it.id == addressId }
         if (i < 0) return CompletableDeferred(Unit)
+        if (forText != null && addresses[i].toQuery() != forText)
+            return CompletableDeferred(Unit)
         if (addresses[i].latitude != null && addresses[i].longitude != null) return CompletableDeferred(Unit)
         val updated = addresses[i].copy(latitude = lat, longitude = lng)
         addresses[i] = updated

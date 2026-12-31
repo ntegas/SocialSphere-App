@@ -41,15 +41,15 @@ data class ParsedCard(
 object BusinessCardParser {
 
     private val EMAIL = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}")
-    private val PHONE = Regex("\\+?\\d[\\d()\\-.\\s]{5,}\\d")
+    private val PHONE = Regex("(?:\\+|\\()?\\d[\\d()\\-./ \\t\u00A0]{5,}\\d")
     private val URL = Regex(
-        "(https?://\\S+|www\\.[^\\s]+|\\b[A-Za-z0-9\\-]+\\.(?:com|ru|org|net|io|co|me|biz|info|dev|app|gr|de|uk)\\b)",
+        "(https?://\\S+|www\\.[^\\s]+|\\b[A-Za-z0-9\\-]+\\.(?:com|ru|org|net|io|co|me|biz|info|dev|app|gr|de|uk|fr|es|pt|br|eu|it|ch|at|be|cy|ua|by|kz)\\b)",
         RegexOption.IGNORE_CASE
     )
     // Unicode-границы (?<![\p{L}])…(?![\p{L}]) вместо \b: \b в Java-regex не
     // работает с кириллицей (\w = только латиница), и «ООО» не распознавалось.
     private val LEGAL = Regex(
-        "(?<![\\p{L}])(ООО|ОАО|ЗАО|ПАО|АО|ИП|LLC|Inc|Ltd|GmbH|LLP|Corp)(?![\\p{L}])",
+        "(?<![\\p{L}])(ООО|ОАО|ЗАО|ПАО|АО|ИП|LLC|Inc|Ltd|GmbH|LLP|Corp|AG|KG|SARL|SAS|S\\.?A\\.?|S\\.?L\\.?|Ltda|Lda|Α\\.?Ε\\.?|ΑΕ|ΕΠΕ|ΙΚΕ)(?![\\p{L}])",
         RegexOption.IGNORE_CASE
     )
     // РАСШИРЕНИЕ (2026-08-11, живая визитка врача — «хирург, ортопед» полностью
@@ -70,12 +70,16 @@ object BusinessCardParser {
         "attorney|lawyer|notary|architect|consultant|" +
         "διευθυντής|διευθύντρια|πρόεδρος|υπεύθυνος|διαχειριστής|σύμβουλος|" +
         "ιατρός|χειρουργός|οδοντίατρος|παιδίατρος|καρδιολόγος|νευρολόγος|ψυχίατρος|ψυχολόγος|" +
+        "Geschäftsführer|Leiter|Berater|Entwickler|Ingenieur|Vertrieb|Rechtsanwalt|Steuerberater|" +
+        "Directeur|Directrice|Gérant|Responsable|Ingénieur|Avocat|Médecin|Conseiller|Chargé|" +
+        "Gerente|Directora|Ingenier|Abogad|Médic|Jefe|Asesor|Consultor|Engenheir|Advogad|Diretor|Sócio|" +
         "φαρμακοποιός|κτηνίατρος|καθηγητής|καθηγήτρια|δικηγόρος|συμβολαιογράφος|αρχιτέκτονας)",
         RegexOption.IGNORE_CASE
     )
     private val ADDRESS_MARKER = Regex(
         "(?<![\\p{L}])(ул\\.?|улица|проспект|пр-?кт|переулок|наб\\.?|шоссе|г\\.|город|дом|кв\\.?|офис|" +
-        "индекс|street|st\\.|ave\\.?|avenue|road|rd\\.|suite|floor|bldg|building|blvd|οδός|λεωφ)(?![\\p{L}])",
+        "индекс|street|st\\.|ave\\.?|avenue|road|rd\\.|suite|floor|bldg|building|blvd|οδός|λεωφ\\.?|λεωφόρος|rue|boulevard|calle|avenida|plaza|rua|praça|platz|allee|weg|" +
+        "[\\p{L}]*stra(?:ß|ss)e|[\\p{L}]*str\\.)(?![\\p{L}])",
         RegexOption.IGNORE_CASE
     )
 
@@ -138,7 +142,7 @@ object BusinessCardParser {
 
         val phones = PHONE.findAll(text)
             .filter { m -> m.value.count { it.isDigit() } in 7..15 }
-            .map { m -> m.value.replace(Regex("[\\s()\\-.]"), "") to phoneTypeNear(text, m.range) }
+            .map { m -> m.value.replace(Regex("[\\s()\\-./]"), "") to phoneTypeNear(text, m.range) }
             .distinctBy { it.first }
             .map { (number, type) -> ParsedPhone(number, type) }
             .toList()
@@ -176,7 +180,13 @@ object BusinessCardParser {
             val capRatio = words.count { it.firstOrNull()?.isUpperCase() == true }.toDouble() / words.size
             Triple(rawLine, words, capRatio)
         }
-        val bestNameCandidate = nameCandidates.maxByOrNull { it.third }
+        // Подсказки сильнее заглавных букв: отчество в строке или совпадение слова с почтой (h.lefevre@… — «Lefèvre»).
+        val mailNames = emails.map { asciiFold(it.email.substringBefore('@')) }
+        val bestNameCandidate = nameCandidates.maxByOrNull { (_, words, capRatio) ->
+            capRatio +
+                (if (words.any { PATRONYMIC_WORD.matches(it) }) 1.0 else 0.0) +
+                (if (words.any { w -> w.length >= 4 && mailNames.any { asciiFold(w) in it } }) 1.0 else 0.0)
+        }
         // Сырая строка (не «вычищенная») — нужна дальше для сравнений line != nameLine
         // при поиске компании/должности/unmatched, чтобы не задублировать одну и ту же
         // строку одновременно как имя и как «нераспознанное».
@@ -229,9 +239,8 @@ object BusinessCardParser {
         // отчество с фамилией. Модель Contact.middleName уже существует и
         // используется остальным приложением (ContactImporter и т.д.) — тот же
         // разбор «первое слово / средние слова / последнее слово».
-        val firstName = nameWords.getOrNull(0).orEmpty()
-        val middleName = if (nameWords.size >= 3) nameWords.subList(1, nameWords.size - 1).joinToString(" ") else ""
-        val lastName = if (nameWords.size >= 2) nameWords.last() else ""
+        // «Иванова Анна Сергеевна» распознаётся по отчеству — общий разбор с импортом CSV.
+        val (firstName, middleName, lastName) = splitFullName(nameWords.joinToString(" ").replace(",", ""))
 
         // Сеть безопасности: всё, что не ушло ни в одно структурное поле, —
         // в unmatched, чтобы вызывающий код мог сохранить это заметкой.
@@ -254,6 +263,11 @@ object BusinessCardParser {
             unmatched = unmatched
         )
     }
+
+    private val PATRONYMIC_WORD = Regex(".{2,}(ович|евич|ьич|овна|евна|ична|инична)", RegexOption.IGNORE_CASE)
+
+    private fun asciiFold(s: String): String =
+        java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
     private fun emailType(email: String): EmailType {
         val domain = email.substringAfter('@', "").lowercase()

@@ -68,6 +68,8 @@ data class ImportContactCandidate(
      *  владельца 2026-07-04). role — Русская строка-данные (см. §16
      *  SOCIALSPHERE_KNOWLEDGE.md: роли семьи не локализуются, это данные). */
     val relations: List<ImportedRelation> = emptyList(),
+    /** Псевдоним (CSV Google/Android: колонка Nickname). */
+    val nickname: String = "",
     val source: String = "Телефонная книга",
     var duplicateStatus: DuplicateStatus = DuplicateStatus.NEW,
     var selectedForImport: Boolean = true,
@@ -127,7 +129,7 @@ object ContactImporter {
      * состояние «нужно разрешение», а не падать. Всё остальное (курсор без колонки, null-поля, битые
      * строки) — читается безопасно, ничего наружу не бросает.
      */
-    fun getDeviceContacts(context: Context): List<ImportContactCandidate> {
+    fun getDeviceContacts(context: Context, includeNameOnly: Boolean = false): List<ImportContactCandidate> {
         val groupTitles = readGroupTitles(context)
         val cursor: Cursor? = context.contentResolver.query(
             ContactsContract.Data.CONTENT_URI, DATA_PROJECTION, null, null, null
@@ -139,7 +141,11 @@ object ContactImporter {
         // ContactsContract.Data, включая ярлыки групп синхронизации, WhatsApp/другие сервис-аккаунты
         // и прочие непользовательские записи без единого телефона/email. Тот же фильтр, что уже в
         // parseVCard/parseCsv.
-        return candidates.values.filter { it.phones.isNotEmpty() || it.emails.isNotEmpty() }
+        // Для выбора «с кем связать» [includeNameOnly] показывает и людей без номера: иначе контакт есть в телефоне, но в списке его нет.
+        return candidates.values.filter {
+            it.phones.isNotEmpty() || it.emails.isNotEmpty() ||
+                (includeNameOnly && (it.firstName.isNotBlank() || it.lastName.isNotBlank()))
+        }
     }
 
     /**
@@ -342,107 +348,7 @@ object ContactImporter {
  */
 fun parseVCard(content: String): List<ImportContactCandidate> = VcfImport.parseText(content)
 
-// ─── CSV parser ───────────────────────────────────────────────
-// Expected columns (flexible, detects by header):
-// Имя / FirstName, Фамилия / LastName, Телефон / Phone, Email, Компания / Company, Должность / Title
-fun parseCsv(content: String): List<ImportContactCandidate> {
-    val results = mutableListOf<ImportContactCandidate>()
-    val lines   = content.lines().filter { it.isNotBlank() }
-    if (lines.size < 2) return results
-
-    // Parse header
-    val headers = splitCsvLine(lines[0]).map { it.trim().lowercase() }
-
-    // Урок 44: contains-матчинг цеплял «Organization 1 - Title/Type» как компанию —
-    // профессии становились компаниями. Точное совпадение приоритетнее подстроки,
-    // плюс исключения: заголовок с title/type/должн не может быть компанией.
-    fun colIdx(vararg names: String, exclude: List<String> = emptyList()): Int {
-        fun ok(h: String) = exclude.none { h.contains(it) }
-        // 1. точное совпадение
-        names.forEach { name ->
-            val i = headers.indexOfFirst { it == name && ok(it) }
-            if (i >= 0) return i
-        }
-        // 2. подстрока — только если заголовок не исключён
-        names.forEach { name ->
-            val i = headers.indexOfFirst { it.contains(name) && ok(it) }
-            if (i >= 0) return i
-        }
-        return -1
-    }
-
-    val idxFirst   = colIdx("имя", "firstname", "first name", "given name", "name", "название",
-                            exclude = listOf("org", "company", "файл", "middle"))
-    val idxLast    = colIdx("фамилия", "lastname", "last name", "family name", "surname")
-    val idxMiddle  = colIdx("отчество", "middle name", "middlename", "additional name")
-    val idxPhone   = colIdx("телефон", "phone", "mobile", "tel")
-    val idxEmail   = colIdx("email", "почта", "e-mail")
-    val idxCompany = colIdx("компания", "company", "организация", "org",
-                            exclude = listOf("title", "type", "должн", "depart", "symbol", "location"))
-    val idxTitle   = colIdx("должность", "title", "position", "job")
-    val idxCity    = colIdx("город", "city")
-
-    lines.drop(1).forEach { line ->
-        val cols = splitCsvLine(line)
-        if (cols.isEmpty()) return@forEach
-
-        fun col(idx: Int) = if (idx >= 0 && idx < cols.size) cols[idx].trim() else ""
-
-        val firstName = col(idxFirst)
-        val lastName  = col(idxLast)
-        val middle    = col(idxMiddle)
-        val phone     = col(idxPhone)
-        val email     = col(idxEmail)
-        val company   = col(idxCompany)
-        val title     = col(idxTitle)
-
-        if (firstName.isBlank() && lastName.isBlank() && phone.isBlank()) return@forEach
-
-        val id = UUID.randomUUID().toString()
-        val phones = if (phone.isNotBlank()) listOf(
-            ContactPhone(UUID.randomUUID().toString(), id, phone, PhoneType.MOBILE, true)
-        ) else emptyList()
-        val emails = if (email.isNotBlank()) listOf(
-            ContactEmail(UUID.randomUUID().toString(), id, email, EmailType.PERSONAL, true)
-        ) else emptyList()
-
-        results.add(ImportContactCandidate(
-            id          = id,
-            firstName   = firstName,
-            lastName    = lastName,
-            middleName  = middle,
-            phones      = phones,
-            emails      = emails,
-            companyName = company.ifBlank { null },
-            jobTitle    = title.ifBlank { null },
-            source      = "CSV"
-        ))
-    }
-    return results
-}
-
-private fun splitCsvLine(line: String): List<String> {
-    val result = mutableListOf<String>()
-    var current = StringBuilder()
-    var inQuotes = false
-    var i = 0
-    while (i < line.length) {
-        val c = line[i]
-        when {
-            c == '"' && !inQuotes -> inQuotes = true
-            c == '"' && inQuotes && i + 1 < line.length && line[i + 1] == '"' -> {
-                current.append('"'); i++ // escaped quote
-            }
-            c == '"' && inQuotes  -> inQuotes = false
-            c == ',' && !inQuotes -> { result.add(current.toString()); current = StringBuilder() }
-            else -> current.append(c)
-        }
-        i++
-    }
-    result.add(current.toString())
-    return result
-
-}
+// Разбор CSV — CsvContactImport.kt
 
 /** Нормализация дня рождения из телефонной книги / vCard.
  *  «--MM-DD» и «--MMDD» (без года) сохраняются КАК «--MM-DD» — год неизвестен,
@@ -455,9 +361,11 @@ private fun splitCsvLine(line: String): List<String> {
  *  здесь — из-за строгого LocalDate.parse(ISO) такие дни рождения тихо
  *  пропускались при импорте (баг, найден по жалобе владельца: «не все дни
  *  рождения проимпортировались»). */
-internal fun normalizeBirthday(raw: String?): String? {
+internal fun normalizeBirthday(raw: String?, monthFirst: Boolean = false): String? {
     if (raw.isNullOrBlank()) return null
     val s = raw.trim()
+    // «Год неизвестен» у Apple/старых синков — 1604-MM-DD или 0000-MM-DD
+    Regex("""^(?:1604|0000)-(\d{2}-\d{2})""").find(s)?.let { return normalizeBirthday("--" + it.groupValues[1]) }
     val yearless = when {
         s.startsWith("--") && s.length >= 7 && s[4] == '-' ->
             s.substring(2, 7)                                   // --MM-DD → MM-DD
@@ -478,11 +386,19 @@ internal fun normalizeBirthday(raw: String?): String? {
             return candidate
         } catch (e: Exception) { /* falls through to legacy numeric formats */ }
     }
-    Regex("""^(\d{1,2})[ ./](\d{1,2})[ ./](\d{4})$""").find(s)?.let { m ->
-        val (d, mo, y) = m.destructured
-        return try {
-            java.time.LocalDate.of(y.toInt(), mo.toInt(), d.toInt()).toString()
-        } catch (e: Exception) { null }
+    fun iso(y: String, mo: String, d: String): String? = try {
+        java.time.LocalDate.of(y.toInt(), mo.toInt(), d.toInt()).toString()
+    } catch (e: Exception) { null }
+    // yyyyMMdd и yyyy/MM/dd
+    Regex("""^(\d{4})[./]?(\d{1,2})[./]?(\d{1,2})$""").find(s)?.takeIf { s.length == 8 || !s.all(Char::isDigit) }?.let { m ->
+        val (y, mo, d) = m.destructured
+        return iso(y, mo, d)
+    }
+    Regex("""^(\d{1,2})[ ./-](\d{1,2})[ ./-](\d{4})$""").find(s)?.let { m ->
+        val (first, second, y) = m.destructured
+        // День первым; «05/30/1990» (Outlook, США) иначе не дата — тогда месяц первым.
+        return if (monthFirst) iso(y, first, second) ?: iso(y, second, first)
+        else iso(y, second, first) ?: iso(y, first, second)
     }
     return null
 }

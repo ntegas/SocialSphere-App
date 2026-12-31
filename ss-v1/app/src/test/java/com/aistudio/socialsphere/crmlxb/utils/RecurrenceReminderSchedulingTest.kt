@@ -163,6 +163,15 @@ class RecurrenceReminderSchedulingTest {
     // ─── MONTHLY: anchor на 31-е число, десятилетия назад — сверяем с
     // RecurrenceCalculator как oracle (без дублирования его арифметики здесь) ───
 
+    /** Ближайшее ещё не наступившее срабатывание: если сегодня день повтора, но час уже прошёл, это следующий повтор. */
+    private fun nextUpcomingByCalculator(anchor: LocalDate, mode: RecurrenceMode, time: LocalTime): LocalDateTime {
+        fun from(day: LocalDate) = LocalDateTime.of(
+            RecurrenceCalculator.nextOccurrenceOnOrAfter(anchor, mode, day)
+                ?: throw AssertionError("oracle обязан вернуть occurrence для $mode"), time)
+        val first = from(LocalDate.now())
+        return if (first.isAfter(LocalDateTime.now())) first else from(LocalDate.now().plusDays(1))
+    }
+
     @Test
     fun monthly_decadesOldDay31Anchor_matchesCalculatorOracle_noDrift() {
         val anchor = LocalDate.of(2000, 1, 31)
@@ -173,9 +182,7 @@ class RecurrenceReminderSchedulingTest {
 
         val alarms = eventAlarms()
         assertEquals("ровно один будильник", 1, alarms.size)
-        val oracleOccurrence = RecurrenceCalculator.nextOccurrenceOnOrAfter(anchor, RecurrenceMode.MONTHLY, LocalDate.now())
-            ?: throw AssertionError("oracle обязан вернуть occurrence для MONTHLY")
-        val expected = epochMillisOf(LocalDateTime.of(oracleOccurrence, LocalTime.of(9, 30)))
+        val expected = epochMillisOf(nextUpcomingByCalculator(anchor, RecurrenceMode.MONTHLY, LocalTime.of(9, 30)))
         assertEquals("scheduler обязан совпасть с canonical calculator — без собственного дрифта",
             expected, alarms.single().triggerAtTime)
     }
@@ -192,9 +199,7 @@ class RecurrenceReminderSchedulingTest {
 
         val alarms = eventAlarms()
         assertEquals("ровно один будильник", 1, alarms.size)
-        val oracleOccurrence = RecurrenceCalculator.nextOccurrenceOnOrAfter(anchor, RecurrenceMode.YEARLY, LocalDate.now())
-            ?: throw AssertionError("oracle обязан вернуть occurrence для YEARLY")
-        val expected = epochMillisOf(LocalDateTime.of(oracleOccurrence, LocalTime.of(8, 0)))
+        val expected = epochMillisOf(nextUpcomingByCalculator(anchor, RecurrenceMode.YEARLY, LocalTime.of(8, 0)))
         assertEquals("scheduler обязан совпасть с canonical calculator (единая семантика Feb29 вместо старой дублированной)",
             expected, alarms.single().triggerAtTime)
     }

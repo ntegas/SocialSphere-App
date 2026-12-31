@@ -4,6 +4,7 @@ import android.content.Context
 import com.aistudio.socialsphere.crmlxb.R
 import com.aistudio.socialsphere.crmlxb.data.AppStateStore
 import com.aistudio.socialsphere.crmlxb.model.*
+import com.aistudio.socialsphere.crmlxb.ui.screens.addImportedBirthday
 import com.aistudio.socialsphere.crmlxb.ui.screens.applyImportedCompany
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -109,6 +110,49 @@ object PhoneContactSync {
         )
     }
 
+    /** Общий номер или email либо то же полное имя. */
+    internal fun samePerson(c: Contact, dev: ImportContactCandidate): Boolean {
+        val digits = c.phones.map { AppStateStore.phoneDigits(it.number) }.filter { it.length >= 7 }.toSet()
+        if (dev.phones.any { AppStateStore.phoneDigits(it.number) in digits }) return true
+        if (dev.emails.any { d -> c.emails.any { it.email.equals(d.email, ignoreCase = true) } }) return true
+        return c.lastName.isNotBlank() && c.firstName.isNotBlank() &&
+            c.firstName.trim().equals(dev.firstName.trim(), true) && c.lastName.trim().equals(dev.lastName.trim(), true)
+    }
+
+    /** Список «с кем связать»: ищет по имени в любом порядке слов, компании, почте и номеру; похожие на [c] — первыми. */
+    internal fun pickerList(c: Contact, all: List<ImportContactCandidate>, search: String): List<ImportContactCandidate> {
+        val words = search.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val digits = search.filter { it.isDigit() }
+        val numberSearch = digits.length >= 3 && search.none { it.isLetter() }
+        return all.filter { d ->
+            if (numberSearch) d.phones.any { p -> digits in p.number.filter { it.isDigit() } }
+            else {
+                val hay = (listOf(d.firstName, d.middleName, d.lastName, d.companyName.orEmpty()) + d.emails.map { it.email }).joinToString(" ")
+                words.all { hay.contains(it, ignoreCase = true) }
+            }
+        }.sortedWith(compareByDescending<ImportContactCandidate> { samePerson(c, it) }.thenBy { "${it.firstName} ${it.lastName}".trim().lowercase() })
+    }
+
+    /** Имя в телефоне отличается от карточки: само не перезаписывается, экран спрашивает. null — совпадает или пустое. */
+    suspend fun differentPhoneName(context: Context, contactId: String): ImportContactCandidate? {
+        val c = AppStateStore.getContact(contactId) ?: return null
+        val read = withContext(Dispatchers.IO) {
+            DeviceContacts.readLinked(context, c.deviceContactId, c.deviceLookupKey) { samePerson(c, it) }
+        }
+        val dev = (read as? DeviceContactRead.Found)?.candidate ?: return null
+        if (dev.firstName.isBlank() && dev.lastName.isBlank()) return null
+        val same = dev.firstName.trim() == c.firstName.trim() && dev.lastName.trim() == c.lastName.trim()
+        return dev.takeUnless { same }
+    }
+
+    fun applyPhoneName(contactId: String, dev: ImportContactCandidate): Deferred<Unit>? {
+        val c = AppStateStore.getContact(contactId) ?: return null
+        return AppStateStore.updateContact(c, c.copy(
+            firstName = dev.firstName.trim(), lastName = dev.lastName.trim(),
+            middleName = dev.middleName.trim().ifBlank { null } ?: c.middleName,
+        ))
+    }
+
     /** Связать SocialSphere-контакт с выбранным контактом телефона (LOOKUP_KEY + кэш-id — парой). */
     fun link(contact: Contact, candidate: ImportContactCandidate): Deferred<Unit> =
         AppStateStore.updateContact(contact, contact.copy(deviceContactId = candidate.id, deviceLookupKey = candidate.deviceLookupKey))
@@ -119,7 +163,7 @@ object PhoneContactSync {
             val start = AppStateStore.getContact(contactId) ?: return PhoneSyncResult.Failed("contact not found")
             if (start.deviceContactId.isNullOrBlank() && start.deviceLookupKey.isNullOrBlank()) return PhoneSyncResult.NotLinked
             val read = withContext(Dispatchers.IO) {
-                DeviceContacts.readLinked(context, start.deviceContactId, start.deviceLookupKey)
+                DeviceContacts.readLinked(context, start.deviceContactId, start.deviceLookupKey) { samePerson(start, it) }
             }
             when (read) {
                 DeviceContactRead.PermissionDenied -> PhoneSyncResult.PermissionDenied
@@ -175,7 +219,13 @@ object PhoneContactSync {
         // Работа/должность — та же функция, что у массового импорта (find-or-create компания + связь, без дублей).
         val companyAdded = applyImportedCompany(dev.companyName, dev.jobTitle, fresh.id, context)
 
-        val visible = patch.hasFieldUpdates(fresh) || companyAdded
+        // День рождения из телефона — только если на карточке его ещё нет.
+        val newBirthday = dev.birthday?.takeIf {
+            AppStateStore.calendarItems.none { ev -> ev.type == CalendarItemType.BIRTHDAY && ev.links.any { it.targetId == fresh.id } }
+        }
+        if (newBirthday != null) writes += addImportedBirthday(context, fresh.id, "${edited.firstName} ${edited.lastName}", newBirthday)
+
+        val visible = patch.hasFieldUpdates(fresh) || companyAdded || newBirthday != null
         if (writes.isEmpty() && !companyAdded) return PhoneSyncResult.NothingNew
 
         // «Успех» — только после подтверждённого коммита (Pack #2); барьер подтверждает и запись компании/связи.

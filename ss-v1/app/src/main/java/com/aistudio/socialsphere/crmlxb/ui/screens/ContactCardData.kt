@@ -3,6 +3,7 @@ package com.aistudio.socialsphere.crmlxb.ui.screens
 import com.aistudio.socialsphere.crmlxb.model.CalendarItem
 import com.aistudio.socialsphere.crmlxb.model.CalendarItemStatus
 import com.aistudio.socialsphere.crmlxb.model.CalendarItemType
+import com.aistudio.socialsphere.crmlxb.model.PersonalDetailCategory
 import com.aistudio.socialsphere.crmlxb.utils.effectiveDate
 
 /**
@@ -60,3 +61,25 @@ internal fun contactUpcomingEvents(
 /** «Подарки в календаре»: события типа «Подарок» (создаются в Календаре), связанные с контактом, по дате. */
 internal fun contactCardGiftEvents(items: List<CalendarItem>, contactId: String): List<CalendarItem> =
     items.filter { it.type == CalendarItemType.GIFT && it.isLinkedTo(contactId) }.sortedBy { it.startDate }
+
+/** Ограничения (аллергии, запреты) — на карточке отдельным красным блоком. */
+internal val RESTRICTION_DETAIL_CATEGORIES: Set<PersonalDetailCategory> =
+    setOf(PersonalDetailCategory.ALLERGIES, PersonalDetailCategory.RESTRICTIONS)
+
+/**
+ * Личные детали «Обзора» и «Шпаргалки»: ВСЕ остальные категории. Раньше каждый экран перечислял свои, и деталь
+ * («Нравится», «Стиль общения», «Другое»…) была видна на одной вкладке и пропадала на другой.
+ */
+internal val OVERVIEW_DETAIL_CATEGORIES: Set<PersonalDetailCategory> =
+    PersonalDetailCategory.entries.toSet() - RESTRICTION_DETAIL_CATEGORIES
+
+/**
+ * «Ближайшее» в Шпаргалке: дни рождения считаются по следующему наступлению, прошедшие разовые события не занимают места.
+ * Раньше сортировка шла по исходной дате, и три старых события вытесняли день рождения.
+ */
+internal fun contactNextEvents(
+    items: List<CalendarItem>, contactId: String, today: java.time.LocalDate = java.time.LocalDate.now(), limit: Int = 3,
+): List<CalendarItem> =
+    items.filter { it.status == CalendarItemStatus.ACTIVE && it.isLinkedTo(contactId) && it.effectiveDate(today) >= today.toString() }
+        .sortedBy { it.effectiveDate(today) }
+        .take(limit)

@@ -340,7 +340,9 @@ private fun capturePhoto(
                 // валиден благодаря общему ViewPort (см. bindToLifecycle выше).
                 onCaptured(cropToCardFrame(rotated))
             }
-            override fun onError(exc: ImageCaptureException) { /* игнор — пользователь снимет ещё раз */ }
+            override fun onError(exc: ImageCaptureException) {
+                android.widget.Toast.makeText(context, R.string.scan_photo_failed, android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     )
 }
@@ -350,9 +352,10 @@ private fun rotateBitmap(src: Bitmap, degrees: Int): Bitmap {
     return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
 }
 
-/** Обрезает bitmap по той же дробной геометрии окна, что рисует ScanFrameOverlay. */
+/** Обрезает bitmap по той же дробной геометрии окна, что рисует ScanFrameOverlay, с запасом: визитка редко лежит
+ *  ровно по рамке, и точный обрез срезал крайние буквы. */
 private fun cropToCardFrame(src: Bitmap): Bitmap {
-    val frame = cardFrameRect(src.width.toFloat(), src.height.toFloat())
+    val frame = cardFrameRect(src.width.toFloat(), src.height.toFloat()).let { it.inflate(it.width * 0.06f) }
     val left = frame.left.toInt().coerceIn(0, src.width - 1)
     val top = frame.top.toInt().coerceIn(0, src.height - 1)
     val w = frame.width.toInt().coerceIn(1, src.width - left)

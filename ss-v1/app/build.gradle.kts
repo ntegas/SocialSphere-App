@@ -30,8 +30,12 @@ android {
     applicationId = "com.aistudio.socialsphere.crmlxb"
     minSdk = 24
     targetSdk = 36
-    versionCode = 22
-    versionName = "1.8.2"
+    versionCode = 24
+    versionName = "1.9.0"
+
+    // Только языки приложения: без этого в сборку попадают переводы библиотек на ~80 языков,
+    // и Play показывает их как поддерживаемые. Новый язык — добавить и сюда (сверяет ReleaseLocalizationTest).
+    resourceConfigurations += listOf("en", "ru", "el", "es", "pt", "de", "fr")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -47,6 +51,10 @@ android {
     }
   }
 
+  // Язык переключается внутри приложения, поэтому в AAB нельзя делить ресурсы по языкам: Play поставил бы
+  // на телефон только строки языка системы, и остальные языки в настройках показывали бы английский.
+  bundle { language { enableSplit = false } }
+
   buildTypes {
     release {
       isCrunchPngs = false
@@ -57,7 +65,10 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
     debug {
-      // Без суффикса — проще устанавливать на телефон без конфликтов
+      // Отдельное приложение «SocialSphere Test»: ставится рядом с версией из Google Play
+      // (у неё другая подпись) и не видит её данные, поэтому проверять можно без риска.
+      applicationIdSuffix = ".debug"
+      versionNameSuffix = "-test"
     }
   }
   compileOptions {
@@ -170,7 +181,7 @@ dependencies {
 }
 
 // ── Языковые данные Tesseract для сканера визиток ────────────────────────────
-// Тянем fast-модели (eng/rus/ell, Apache-2.0) в assets/tessdata, чтобы они
+// Тянем fast-модели (все языки приложения, Apache-2.0) в assets/tessdata, чтобы они
 // вшивались в APK. Файлы крупные (~10–15 МБ) — держим вне git (.gitignore),
 // задача докачивает их при сборке, если отсутствуют. Идемпотентно.
 // Аудит 2026-07-02 (supply chain): sha256 зафиксированы (trust-on-first-use от
@@ -179,6 +190,10 @@ val tessLangs = mapOf(
   "eng" to "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
   "rus" to "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225",
   "ell" to "4fba8a0b461038d51f1c20d043d4f2ac38c4e778f1b90830847f7bd8fa3ba726",
+  "deu" to "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d",
+  "fra" to "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca",
+  "spa" to "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464",
+  "por" to "c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb",
 )
 fun sha256Of(f: File): String =
   MessageDigest.getInstance("SHA-256").digest(f.readBytes())

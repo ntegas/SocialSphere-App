@@ -20,7 +20,7 @@ class NotificationReceiver : BroadcastReceiver() {
         // calendarItemId необязателен (§36): у «Пора связаться» и сводки его нет.
         // Какие кнопки вообще есть у какого уведомления — NotificationHelper.actionsFor.
         val calendarItemId = intent.getStringExtra("calendarItemId")
-        val title = intent.getStringExtra("title") ?: context.getString(R.string.notif_default_title)
+        val title = intent.getStringExtra("title") ?: context.appLocalized().getString(R.string.notif_default_title)
         val content = intent.getStringExtra("content") ?: ""
         val notificationId = intent.getIntExtra("notificationId", (calendarItemId ?: title).hashCode())
         val phone = intent.getStringExtra("phone")
@@ -177,7 +177,8 @@ class NotificationReceiver : BroadcastReceiver() {
                 )
             }
 
-            val title = item.displayTitle(context)
+            val strings = context.appLocalized()
+            val title = item.displayTitle(strings)
             val names = linkedContacts.joinToString(", ") { "${it.firstName} ${it.lastName}".trim() }
             val detail = listOfNotNull(
                 names.takeIf { it.isNotBlank() },
@@ -185,7 +186,7 @@ class NotificationReceiver : BroadcastReceiver() {
             ).joinToString(" · ")
             return CalendarReminderContent(
                 title = title,
-                content = detail.ifBlank { context.getString(R.string.notif_reminder_content, title) },
+                content = detail.ifBlank { strings.getString(R.string.notif_reminder_content, title) },
                 phone = linkedContacts.firstOrNull()?.preferredPhoneNumber(),
                 type = item.type,
                 completable = CalendarCompletion.canComplete(item),
