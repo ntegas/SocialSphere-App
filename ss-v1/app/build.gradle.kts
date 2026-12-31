@@ -30,7 +30,7 @@ android {
     applicationId = "com.aistudio.socialsphere.crmlxb"
     minSdk = 24
     targetSdk = 36
-    versionCode = 23
+    versionCode = 24
     versionName = "1.9.0"
 
     // Только языки приложения: без этого в сборку попадают переводы библиотек на ~80 языков,
