@@ -404,7 +404,7 @@ fun EventHeader(event: CalendarItem) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = accent)
         }
         Text(
-            event.type.label(ctxLabel).uppercase(),
+            event.type.label(ctxLabel).uppercaseLabel(),
             fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp,
             color = accent, modifier = Modifier.padding(top = 14.dp)
         )

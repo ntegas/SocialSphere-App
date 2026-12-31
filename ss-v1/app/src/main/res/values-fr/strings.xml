@@ -1181,4 +1181,5 @@
     <string name="voice_err_lang_unavailable">The offline language pack for the selected language isn\'t installed or ready. Install it in the system speech settings and try again.</string>
     <string name="voice_err_network">The recognizer reported a network error. This test uses on-device recognition only — try another language or check the offline language packs.</string>
     <string name="voice_err_other">Voice recognition failed. Try again.</string>
+    <string name="label_value">%1$s\u00A0: %2$s</string>
 </resources>

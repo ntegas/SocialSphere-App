@@ -13,6 +13,7 @@ import com.aistudio.socialsphere.crmlxb.utils.appLocalized
 import com.aistudio.socialsphere.crmlxb.utils.contactSortKey
 import com.aistudio.socialsphere.crmlxb.utils.contactSortLetter
 import com.aistudio.socialsphere.crmlxb.utils.parseCsv
+import com.aistudio.socialsphere.crmlxb.utils.uppercaseLabel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -97,5 +98,23 @@ class ReleaseLocalizationTest {
         assertEquals("Α", contactSortLetter(contact("Άννα"), f))
         assertEquals("Й", contactSortLetter(contact("Йонас"), f))
         assertTrue(contactSortKey(contact("Émile"), f) < contactSortKey(contact("Zoe"), f))
+    }
+
+    @Test fun greekSectionLabels_loseTheAccentInCapitals_otherLanguagesKeepTheirs() {
+        assertEquals("ΣΚΟΝΑΚΙ", "Σκονάκι".uppercaseLabel())
+        assertEquals("ΣΗΜΑΝΤΙΚΟ ΝΑ ΘΥΜΑΣΑΙ", "Σημαντικό να θυμάσαι".uppercaseLabel())
+        assertEquals("ΟΙΚΟΓΕΝΕΙΑ", "Οικογένεια".uppercaseLabel())
+        assertEquals("ΜΑΪΟΣ", "Μάιος".uppercaseLabel())
+        assertEquals("ΤΑΪΖΩ", "ταΐζω".uppercaseLabel())
+        assertEquals("ΝΑΙ Ή ΟΧΙ", "Ναι ή όχι".uppercaseLabel())
+        assertEquals("DONNÉES", "Données".uppercaseLabel())
+        assertEquals("ЕЩЁ ЙОД", "ещё йод".uppercaseLabel())
+    }
+
+    @Test fun labelWithValue_hasASpaceBeforeTheColonOnlyInFrench() {
+        AppLanguage.values().forEach { lang ->
+            val expected = if (lang == AppLanguage.FRENCH) "Allergies\u00A0: noix" else "Allergies: noix"
+            assertEquals(expected, localized(lang).getString(R.string.label_value, "Allergies", "noix"))
+        }
     }
 }

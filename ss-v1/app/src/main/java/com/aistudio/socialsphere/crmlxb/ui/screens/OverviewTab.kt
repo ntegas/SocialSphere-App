@@ -84,7 +84,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.overviewTab(
             ) {
                 Column {
                     Text(
-                        stringResource(R.string.ce_next_step).uppercase(),
+                        stringResource(R.string.ce_next_step).uppercaseLabel(),
                         fontSize = 11.sp, fontWeight = FontWeight.Bold,
                         letterSpacing = 0.14.em, color = gold
                     )
@@ -226,7 +226,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.overviewTab(
     // ВСЕМИ item — добавление собственных отступов здесь удваивало зазор.
     item {
         Text(
-            stringResource(R.string.cd_dossier).uppercase(),
+            stringResource(R.string.cd_dossier).uppercaseLabel(),
             fontSize = 11.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel
         )
@@ -760,7 +760,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.overviewTab(
                     ) {
                         Text("⚠️", style = MaterialTheme.typography.bodySmall)
                         Text(
-                            "${r.category.label(ctxLabel)}: ${r.value}",
+                            stringResource(R.string.label_value, r.category.label(ctxLabel), r.value),
                             style = MaterialTheme.typography.bodySmall,
                             color = AppleTheme.colors.red
                         )
@@ -841,7 +841,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.overviewTab(
 
         Column {
             Text(
-                stringResource(R.string.cd_tags).uppercase(),
+                stringResource(R.string.cd_tags).uppercaseLabel(),
                 fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel,
                 modifier = Modifier.padding(bottom = 8.dp)

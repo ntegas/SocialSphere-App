@@ -800,7 +800,7 @@ internal fun ContactFilterSheet(
 fun FilterSection(title: String, content: @Composable FlowRowScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            title.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            title.uppercaseLabel(), fontSize = 11.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel
         )
         @OptIn(ExperimentalLayoutApi::class)

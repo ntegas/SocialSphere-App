@@ -266,7 +266,7 @@ private fun CompanyStat(value: String, label: String, valueColor: Color, modifie
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text.uppercase(),
+        text.uppercaseLabel(),
         fontSize = 11.sp, fontWeight = FontWeight.Bold,
         letterSpacing = 1.sp,
         color = AppleTheme.colors.tertiaryLabel,
@@ -361,7 +361,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.companyPeopleTab(
         namedDepartments.forEach { dept ->
             item {
                 Text(
-                    dept.uppercase(),
+                    dept.uppercaseLabel(),
                     fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel
                 )
@@ -392,7 +392,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.companyPeopleTab(
         if (noDeptRelations != null) {
             item {
                 Text(
-                    stringResource(R.string.company_no_department).uppercase(),
+                    stringResource(R.string.company_no_department).uppercaseLabel(),
                     fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel
                 )

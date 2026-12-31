@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">SocialSphere</string>
+    <string name="label_value">%1$s: %2$s</string>
     
     <!-- Navigation -->
     <string name="nav_home">Αρχική</string>

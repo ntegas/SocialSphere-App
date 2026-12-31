@@ -340,8 +340,8 @@ private fun RestoreDifferenceRow(diff: RestoreDifference) {
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 Text(fieldLabel(diff), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppleTheme.colors.label)
                 Spacer(Modifier.height(4.dp))
-                Text("${stringResource(R.string.rp_keep_current)}: ${diff.currentValue.orEmpty()}", fontSize = 12.sp, color = AppleTheme.colors.secondaryLabel)
-                Text("${stringResource(R.string.rp_use_backup)}: ${diff.backupValue.orEmpty()}", fontSize = 12.sp, color = AppleTheme.colors.secondaryLabel)
+                Text(stringResource(R.string.label_value, stringResource(R.string.rp_keep_current), diff.currentValue.orEmpty()), fontSize = 12.sp, color = AppleTheme.colors.secondaryLabel)
+                Text(stringResource(R.string.label_value, stringResource(R.string.rp_use_backup), diff.backupValue.orEmpty()), fontSize = 12.sp, color = AppleTheme.colors.secondaryLabel)
                 Spacer(Modifier.height(6.dp))
                 ConflictChoicePillRow(diff, usingBackup)
             }

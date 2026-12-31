@@ -115,7 +115,7 @@ fun CheatSheetScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(stringResource(R.string.cs_title).uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                Text(stringResource(R.string.cs_title).uppercaseLabel(), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = 2.sp, color = CsGold)
                 Box(
                     modifier = Modifier.size(32.dp).clip(CircleShape).background(CsChip).clickable { onNavigateBack() },
@@ -261,7 +261,7 @@ fun CheatSheetScreen(
                         restrictions.forEach { r ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                                 Icon(Icons.Default.Warning, null, Modifier.size(14.dp), tint = CsWarn)
-                                Text("${r.category.label(ctxLabel)}: ${r.value}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CsWarn)
+                                Text(stringResource(R.string.label_value, r.category.label(ctxLabel), r.value), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CsWarn)
                             }
                         }
                     }
@@ -271,7 +271,7 @@ fun CheatSheetScreen(
                     restrictions.forEach { r ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(vertical = 2.dp)) {
                             Icon(Icons.Default.Warning, null, Modifier.size(14.dp), tint = CsWarn)
-                            Text("${r.category.label(ctxLabel)}: ${r.value}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CsWarn)
+                            Text(stringResource(R.string.label_value, r.category.label(ctxLabel), r.value), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = CsWarn)
                         }
                     }
                 }
@@ -317,7 +317,7 @@ fun CheatSheetScreen(
                         Spacer(Modifier.height(5.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.AutoMirrored.Filled.Chat, null, Modifier.size(15.dp), tint = CsSage)
-                            Text("${primaryMessenger.type.label(ctxLabel)}: ${primaryMessenger.value}", fontSize = 14.sp, color = CsTx)
+                            Text(stringResource(R.string.label_value, primaryMessenger.type.label(ctxLabel), primaryMessenger.value), fontSize = 14.sp, color = CsTx)
                         }
                     }
                 }
@@ -356,7 +356,7 @@ private fun CsBlock(title: String, accent: Color, icon: ImageVector, gold: Boole
             }
             // Строки cs_* содержат ведущий эмодзи — иконка показана плиткой слева,
             // поэтому в подписи эмодзи убираем.
-            Text(title.dropWhile { !it.isLetter() }.trim().uppercase(),
+            Text(title.dropWhile { !it.isLetter() }.trim().uppercaseLabel(),
                 fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = accent)
         }
         Spacer(Modifier.height(10.dp))

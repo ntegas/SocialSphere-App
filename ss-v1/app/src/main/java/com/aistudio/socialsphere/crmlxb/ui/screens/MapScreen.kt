@@ -760,7 +760,7 @@ fun MapScreen(
                             }
                             if (customTypes.isNotEmpty()) {
                                 Text(
-                                    stringResource(R.string.filter_custom_status).uppercase(),
+                                    stringResource(R.string.filter_custom_status).uppercaseLabel(),
                                     fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel,
                                     modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
@@ -791,7 +791,7 @@ fun MapScreen(
                             // Группы (v11) — второй раздел того же листа
                             if (AppStateStore.groups.isNotEmpty()) {
                                 Text(
-                                    stringResource(R.string.filter_groups).uppercase(),
+                                    stringResource(R.string.filter_groups).uppercaseLabel(),
                                     fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel,
                                     modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
@@ -900,7 +900,7 @@ fun MapScreen(
                             HorizontalDivider(color = AppleTheme.colors.separator, thickness = 0.5.dp)
                             if (companyOptions.isNotEmpty()) {
                                 Text(
-                                    stringResource(R.string.map_filter_companies_section).uppercase(),
+                                    stringResource(R.string.map_filter_companies_section).uppercaseLabel(),
                                     fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel,
                                     modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)
@@ -930,7 +930,7 @@ fun MapScreen(
                             }
                             if (positionOptions.isNotEmpty()) {
                                 Text(
-                                    stringResource(R.string.map_filter_positions_section).uppercase(),
+                                    stringResource(R.string.map_filter_positions_section).uppercaseLabel(),
                                     fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.1.sp, color = AppleTheme.colors.goldLabel,
                                     modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)

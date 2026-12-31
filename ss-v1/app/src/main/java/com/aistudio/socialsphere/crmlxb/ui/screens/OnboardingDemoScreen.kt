@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aistudio.socialsphere.crmlxb.R
 import com.aistudio.socialsphere.crmlxb.ui.theme.SocialShape
+import com.aistudio.socialsphere.crmlxb.utils.uppercaseLabel
 
 /**
  * Шаг 3 тура — «демо». НЕ живые HomeScreen/ContactsScreen/... (не тянем в тур
@@ -242,12 +243,12 @@ private fun DemoDetail(name: String) {
         }
         Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth().clip(SocialShape.Medium).background(ApCard).padding(10.dp)) {
-            Text(stringResource(R.string.lbl_calendar_item_type_meeting).uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ApAccent, letterSpacing = 0.5.sp)
+            Text(stringResource(R.string.lbl_calendar_item_type_meeting).uppercaseLabel(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ApAccent, letterSpacing = 0.5.sp)
             Text(stringResource(R.string.onboarding_demo_event), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ApInk)
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            stringResource(R.string.cd_dossier).uppercase(),
+            stringResource(R.string.cd_dossier).uppercaseLabel(),
             fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ApGold, letterSpacing = 0.5.sp
         )
     }
@@ -279,7 +280,7 @@ private fun DemoCalendar(name2: String) {
 @Composable
 private fun DemoCalendarEntry(type: String, tint: Color, title: String) {
     Column(Modifier.fillMaxWidth().clip(SocialShape.Medium).background(ApCard).padding(10.dp)) {
-        Text(type.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = tint, letterSpacing = 0.5.sp)
+        Text(type.uppercaseLabel(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = tint, letterSpacing = 0.5.sp)
         Spacer(Modifier.height(2.dp))
         Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ApInk)
     }
